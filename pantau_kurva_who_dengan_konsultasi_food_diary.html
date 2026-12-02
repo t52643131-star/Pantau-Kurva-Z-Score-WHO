@@ -1,0 +1,2527 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pantau Kurva Z-Score WHO (0–24 Bulan)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- SheetJS untuk Impor & Ekspor Excel (.xlsx) / CSV -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .chart-box { position: relative; width: 100%; height: 320px; }
+    @media (min-width: 768px) { .chart-box { height: 360px; } }
+    .chart-box-tall { position: relative; width: 100%; height: 340px; }
+    @media (min-width: 768px) { .chart-box-tall { height: 380px; } }
+    /* Scrollbar halus untuk tabel */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    .diary-card { border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; background: #fff; }
+    .field-label { display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:5px; }
+    .field-control { width:100%; border:1px solid #cbd5e1; border-radius:10px; padding:9px 11px; font-size:13px; background:#fff; color:#0f172a; }
+    .field-control:focus { outline:2px solid #0ea5e9; outline-offset:1px; border-color:#0ea5e9; }
+    .soft-btn { border:1px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:12px; font-weight:600; color:#334155; background:#fff; }
+    .soft-btn:hover { background:#f8fafc; }
+    .entry-copy { white-space:pre-wrap; overflow-wrap:anywhere; }
+    #print-report { display:none; }
+    .print-modal-backdrop { position:fixed; inset:0; z-index:80; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(15,23,42,.58); }
+    .print-modal-backdrop.is-open { display:flex; }
+    .print-modal { width:min(680px,100%); max-height:90vh; overflow:auto; background:#fff; border-radius:18px; box-shadow:0 24px 70px rgba(15,23,42,.28); }
+    .print-option { display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border:1px solid #e2e8f0; border-radius:11px; background:#fff; }
+    .print-option input { margin-top:3px; accent-color:#0284c7; }
+    .print-option strong { display:block; color:#0f172a; font-size:13px; }
+    .print-option small { display:block; color:#64748b; font-size:11px; margin-top:2px; }
+    #print-custom-options[hidden] { display:none !important; }
+    @page { size: A4 landscape; margin: 9mm 10mm; }
+    @media print {
+      html, body { background:#fff !important; color:#111827 !important; height:auto !important; margin:0 !important; padding:0 !important; }
+      body > *:not(#print-report) { display:none !important; }
+      #print-report { display:block !important; width:100%; color:#111827; font-family:Arial, Helvetica, sans-serif; font-size:9pt; line-height:1.32; }
+      #print-report * { box-sizing:border-box; }
+      #print-report h1 { font-size:19pt; line-height:1.1; margin:0 0 3mm; }
+      #print-report h2 { font-size:12pt; margin:0 0 3mm; border-bottom:1px solid #94a3b8; padding-bottom:1.5mm; color:#0f172a; }
+      #print-report h3 { font-size:9pt; margin:0 0 2mm; color:#0f172a; }
+      #print-report p { margin:1.2mm 0; }
+      #print-report .print-muted { color:#475569; }
+      #print-report .print-subtitle { font-size:8pt; color:#475569; margin-bottom:2mm; }
+      #print-report .print-meta { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:2mm; margin:3mm 0; }
+      #print-report .print-kpi { border:1px solid #cbd5e1; border-radius:2mm; padding:2mm 2.4mm; min-width:0; }
+      #print-report .print-kpi strong { font-size:8.5pt; }
+      #print-report .print-kpi small { font-size:7pt; color:#475569; }
+      #print-report .print-section { margin-top:4mm; }
+      #print-report .print-section.print-break-before { break-before:page; page-break-before:always; }
+      #print-report .print-chart-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3mm; align-items:start; }
+      #print-report .print-chart { border:1px solid #cbd5e1; border-radius:2mm; padding:2mm; min-width:0; break-inside:avoid; page-break-inside:avoid; }
+      #print-report .print-chart img { display:block; width:100%; height:69mm; object-fit:contain; }
+      #print-report .print-chart-wide { grid-column:1 / -1; }
+      #print-report .print-chart-wide img { height:84mm; }
+      #print-report .print-chart-empty { color:#64748b; font-size:8pt; padding:8mm; border:1px dashed #cbd5e1; }
+      #print-report table { width:100%; border-collapse:collapse; table-layout:auto; font-size:7pt; }
+      #print-report thead { display:table-header-group; }
+      #print-report tfoot { display:table-footer-group; }
+      #print-report tr { break-inside:avoid; page-break-inside:avoid; }
+      #print-report th, #print-report td { border:1px solid #cbd5e1; padding:1.2mm 1.4mm; text-align:left; vertical-align:top; overflow-wrap:anywhere; }
+      #print-report th { background:#f1f5f9 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; font-weight:700; }
+      #print-report .print-entry { border:1px solid #cbd5e1; border-radius:1.5mm; padding:2.2mm; margin:0 0 2mm; break-inside:avoid; page-break-inside:avoid; }
+      #print-report .print-entry strong { font-size:8.5pt; }
+      #print-report .print-entry p { margin:1mm 0; }
+      #print-report .print-entry-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2mm; align-items:start; }
+      #print-report .print-footer { margin-top:4mm; padding-top:2mm; border-top:1px solid #cbd5e1; font-size:7pt; color:#475569; }
+      #print-report .print-page-break { break-before:page; page-break-before:always; }
+      #print-report .print-no-break { break-inside:avoid; page-break-inside:avoid; }
+      a { color:inherit !important; text-decoration:none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Brand & Profil Singkat -->
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-600 to-blue-700 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Pantau Kurva Z-Score WHO (0–24 Bulan)</h1>
+              <span id="sync-badge" class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Siap
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-slate-500 mt-0.5">
+              <span>Profil: <strong id="hdr-label" class="text-slate-700">Anak Laki-laki</strong></span>
+              <span>•</span>
+              <span>Lahir: <strong id="hdr-dob" class="text-slate-700">02 Sep 2025</strong></span>
+              <span>•</span>
+              <span>Standar: <strong class="text-slate-700">WHO 2006 / Permenkes 2/2020</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tombol Aksi Header -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-edit-profile" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" /></svg>
+            Profil Anak
+          </button>
+          <button id="btn-open-import" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" /></svg>
+            Impor Data (Sheets/Excel)
+          </button>
+          <button id="btn-export-xlsx" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
+            Ekspor Excel
+          </button>
+          <button id="btn-export-csv" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition">
+            Ekspor CSV (Pengukuran)
+          </button>
+          <button id="btn-open-consult" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 transition">
+            Konsultasi Dokter
+          </button>
+          <button id="btn-open-diary" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">
+            Food Diary
+          </button>
+          <button id="btn-print-report" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 hover:bg-slate-700 text-white shadow-sm transition">
+            Cetak Hasil Ploting
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1">
+
+    <!-- Strip Ringkas Status Terakhir -->
+    <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Total Kunjungan Tercatat</p>
+        <p id="stat-total" class="text-xl font-bold text-slate-900 mt-0.5">0</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Pengukuran Terakhir</p>
+        <p id="stat-last-date" class="text-xl font-bold text-slate-900 mt-0.5">-</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Umur Terakhir</p>
+        <p id="stat-last-age" class="text-xl font-bold text-sky-700 mt-0.5">-</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Perubahan BB Terakhir</p>
+        <p id="stat-delta-bb" class="text-xl font-bold text-slate-900 mt-0.5">-</p>
+      </div>
+    </section>
+
+    <!-- 4 Kartu KPI Utama -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- KPI 1: BB/PB -->
+      <div id="kpi-bbpb" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">BB / PB</p>
+            <p class="text-[11px] text-slate-400">Berat menurut Panjang</p>
+          </div>
+          <span id="kpi-bbpb-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">-</span>
+        </div>
+        <div class="mt-3">
+          <div class="flex items-baseline justify-between">
+            <span id="kpi-bbpb-val" class="text-lg font-bold text-slate-900">-</span>
+            <span id="kpi-bbpb-z" class="text-xl font-extrabold text-slate-800">-</span>
+          </div>
+          <p id="kpi-bbpb-sub" class="text-xs text-slate-500 mt-1.5 leading-relaxed">-</p>
+        </div>
+      </div>
+
+      <!-- KPI 2: BB/U -->
+      <div id="kpi-bbu" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">BB / U</p>
+            <p class="text-[11px] text-slate-400">Berat menurut Umur</p>
+          </div>
+          <span id="kpi-bbu-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">-</span>
+        </div>
+        <div class="mt-3">
+          <div class="flex items-baseline justify-between">
+            <span id="kpi-bbu-val" class="text-lg font-bold text-slate-900">-</span>
+            <span id="kpi-bbu-z" class="text-xl font-extrabold text-slate-800">-</span>
+          </div>
+          <p id="kpi-bbu-sub" class="text-xs text-slate-500 mt-1.5 leading-relaxed">-</p>
+        </div>
+      </div>
+
+      <!-- KPI 3: PB/U -->
+      <div id="kpi-pbu" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">PB / U</p>
+            <p class="text-[11px] text-slate-400">Panjang menurut Umur</p>
+          </div>
+          <span id="kpi-pbu-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">-</span>
+        </div>
+        <div class="mt-3">
+          <div class="flex items-baseline justify-between">
+            <span id="kpi-pbu-val" class="text-lg font-bold text-slate-900">-</span>
+            <span id="kpi-pbu-z" class="text-xl font-extrabold text-slate-800">-</span>
+          </div>
+          <p id="kpi-pbu-sub" class="text-xs text-slate-500 mt-1.5 leading-relaxed">-</p>
+        </div>
+      </div>
+
+      <!-- KPI 4: LK/U -->
+      <div id="kpi-lku" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">LK / U</p>
+            <p class="text-[11px] text-slate-400">Lingkar Kepala menurut Umur</p>
+          </div>
+          <span id="kpi-lku-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">-</span>
+        </div>
+        <div class="mt-3">
+          <div class="flex items-baseline justify-between">
+            <span id="kpi-lku-val" class="text-lg font-bold text-slate-900">-</span>
+            <span id="kpi-lku-z" class="text-xl font-extrabold text-slate-800">-</span>
+          </div>
+          <p id="kpi-lku-sub" class="text-xs text-slate-500 mt-1.5 leading-relaxed">-</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Form Input Cepat Pengukuran Baru -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>
+          <h2 id="form-title" class="text-base font-bold text-slate-900">Catat Pengukuran Baru</h2>
+        </div>
+        <button id="btn-cancel-edit" type="button" class="hidden text-xs font-semibold text-rose-600 hover:text-rose-700 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200">
+          Batal Edit
+        </button>
+      </div>
+      <form id="measurement-form" class="p-5 space-y-4">
+        <input type="hidden" id="edit-id" value="" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5">
+          <div>
+            <label for="inp-date" class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Ukur *</label>
+            <input id="inp-date" type="date" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500" />
+          </div>
+          <div>
+            <label for="inp-bb" class="block text-xs font-semibold text-slate-600 mb-1">Berat Badan (kg) *</label>
+            <input id="inp-bb" type="number" step="0.01" min="0.5" max="30" placeholder="mis. 8.30" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500" />
+          </div>
+          <div>
+            <label for="inp-pb" class="block text-xs font-semibold text-slate-600 mb-1">Panjang / Tinggi (cm) *</label>
+            <input id="inp-pb" type="number" step="0.1" min="40" max="115" placeholder="mis. 78.0" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500" />
+          </div>
+          <div>
+            <label for="inp-pos" class="block text-xs font-semibold text-slate-600 mb-1">Posisi Ukur</label>
+            <select id="inp-pos" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500">
+              <option value="Berbaring (PB)">Berbaring (PB)</option>
+              <option value="Berdiri (TB)">Berdiri (TB) [+0,7 cm]</option>
+            </select>
+          </div>
+          <div>
+            <label for="inp-lk" class="block text-xs font-semibold text-slate-600 mb-1">Lingkar Kepala (cm)</label>
+            <input id="inp-lk" type="number" step="0.1" min="25" max="60" placeholder="mis. 46.0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500" />
+          </div>
+          <div>
+            <label for="inp-note" class="block text-xs font-semibold text-slate-600 mb-1">Catatan (Opsional)</label>
+            <input id="inp-note" type="text" placeholder="mis. Kontrol RSUI" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500" />
+          </div>
+        </div>
+
+        <!-- Live Preview Z-Score -->
+        <div id="live-preview" class="rounded-xl bg-sky-50/70 border border-sky-200/80 p-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:text-sm">
+            <span class="font-semibold text-sky-900">Pratinjau Z-Score:</span>
+            <span id="prev-age" class="text-slate-700">Umur: <strong>-</strong></span>
+            <span id="prev-bbpb" class="text-slate-700">BB/PB: <strong>-</strong></span>
+            <span id="prev-bbu" class="text-slate-700">BB/U: <strong>-</strong></span>
+            <span id="prev-pbu" class="text-slate-700">PB/U: <strong>-</strong></span>
+            <span id="prev-lku" class="text-slate-700">LK/U: <strong>-</strong></span>
+          </div>
+          <button id="btn-submit-form" type="submit" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+            <span id="btn-submit-text">Simpan & Plot</span>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Kontrol Rentang 5 Grafik -->
+    <section class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">5 Grafik Kurva Pertumbuhan WHO (Laki-laki 0–24 Bulan)</h2>
+          <p class="text-xs text-slate-500">Pita warna: <span class="text-emerald-700 font-medium">Hijau Normal (-2 s.d. +2 SD)</span> • <span class="text-amber-700 font-medium">Kuning Kurang (-3 s.d. -2 SD)</span> • <span class="text-rose-700 font-medium">Merah Buruk (&lt; -3 SD)</span> • <span class="text-blue-700 font-medium">Garis Biru = Histori</span> • <span class="text-red-600 font-medium">Titik Merah = Terakhir</span></p>
+        </div>
+        <div class="inline-flex rounded-xl bg-slate-200/80 p-1 self-start sm:self-auto">
+          <button id="btn-range-full" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition">
+            Penuh (0–24 Bln / 45–105 cm)
+          </button>
+          <button id="btn-range-zoom" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+            Zoom Area Data Anak
+          </button>
+        </div>
+      </div>
+
+      <!-- Grid 4 Grafik Kurva WHO -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Grafik 1: BB/PB -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">1. Kurva BB/PB (Berat menurut Panjang Badan)</h3>
+              <p class="text-xs text-slate-500">Sumbu X: Panjang Badan (cm) • Sumbu Y: Berat Badan (kg)</p>
+            </div>
+          </div>
+          <div class="chart-box"><canvas id="chart-bbpb"></canvas></div>
+        </div>
+
+        <!-- Grafik 2: BB/U -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">2. Kurva BB/U (Berat Badan menurut Umur)</h3>
+              <p class="text-xs text-slate-500">Sumbu X: Umur (Bulan) • Sumbu Y: Berat Badan (kg)</p>
+            </div>
+          </div>
+          <div class="chart-box"><canvas id="chart-bbu"></canvas></div>
+        </div>
+
+        <!-- Grafik 3: PB/U -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">3. Kurva PB/U (Panjang Badan menurut Umur)</h3>
+              <p class="text-xs text-slate-500">Sumbu X: Umur (Bulan) • Sumbu Y: Panjang Badan (cm)</p>
+            </div>
+          </div>
+          <div class="chart-box"><canvas id="chart-pbu"></canvas></div>
+        </div>
+
+        <!-- Grafik 4: LK/U -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">4. Kurva LK/U (Lingkar Kepala menurut Umur)</h3>
+              <p class="text-xs text-slate-500">Sumbu X: Umur (Bulan) • Sumbu Y: Lingkar Kepala (cm)</p>
+            </div>
+          </div>
+          <div class="chart-box"><canvas id="chart-lku"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Grafik 5: Tren Histori Z-Score Gabungan -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-slate-900">5. Tren Histori Z-Score Gabungan (BB/PB, BB/U, PB/U, LK/U)</h3>
+            <p class="text-xs text-slate-500">Memantau pergerakan keempat indikator Z-score terhadap umur bulan dengan garis panduan -3 SD, -2 SD, 0 SD, dan +2 SD.</p>
+          </div>
+        </div>
+        <div class="chart-box-tall"><canvas id="chart-ztrend"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Tabel Histori Pengukuran Interaktif -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Tabel Histori Pengukuran</h2>
+          <p class="text-xs text-slate-500">Seluruh rekaman dihitung otomatis dengan rumus LMS WHO 2006.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="table-search" type="text" placeholder="Cari tanggal / catatan..." class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 w-48 sm:w-56" />
+          <button id="btn-sort-toggle" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            Urut: <strong id="sort-label">Terbaru di Atas</strong>
+          </button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+          <thead class="bg-slate-50 text-slate-600 font-semibold">
+            <tr>
+              <th class="px-3 py-3 text-left whitespace-nowrap">No</th>
+              <th class="px-3 py-3 text-left whitespace-nowrap">Tanggal Ukur</th>
+              <th class="px-3 py-3 text-right whitespace-nowrap">Umur (bln)</th>
+              <th class="px-3 py-3 text-right whitespace-nowrap">BB (kg)</th>
+              <th class="px-3 py-3 text-right whitespace-nowrap">&Delta; BB (g)</th>
+              <th class="px-3 py-3 text-right whitespace-nowrap">PB WHO (cm)</th>
+              <th class="px-3 py-3 text-right whitespace-nowrap">LK (cm)</th>
+              <th class="px-3 py-3 text-left whitespace-nowrap">Z BB/PB & Status</th>
+              <th class="px-3 py-3 text-right whitespace-nowrap">Z BB/U</th>
+              <th class="px-3 py-3 text-right whitespace-nowrap">Z PB/U</th>
+              <th class="px-3 py-3 text-right whitespace-nowrap">Z LK/U</th>
+              <th class="px-3 py-3 text-left whitespace-nowrap">Catatan</th>
+              <th class="px-3 py-3 text-center whitespace-nowrap">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody" class="divide-y divide-slate-100 bg-white"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Modul Riwayat Konsultasi Dokter -->
+    <section id="consultation-section" class="bg-white rounded-2xl border border-violet-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-violet-100 bg-violet-50/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Riwayat Konsultasi Dokter</h2>
+          <p class="text-xs text-slate-600 mt-1">Catat dokter yang memeriksa, hasil konsultasi, rekomendasi, dan jadwal kontrol. Setiap kunjungan disimpan sebagai riwayat tersendiri.</p>
+        </div>
+        <span class="text-xs font-semibold rounded-full bg-white border border-violet-200 text-violet-700 px-3 py-1">Catatan klinis</span>
+      </div>
+      <form id="consultation-form" class="p-5 space-y-3">
+        <input type="hidden" id="consult-edit-id" value="" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div><label class="field-label" for="consult-date">Tanggal konsultasi *</label><input class="field-control" type="date" id="consult-date" required /></div>
+          <div><label class="field-label" for="consult-doctor">Nama dokter *</label><input class="field-control" type="text" id="consult-doctor" placeholder="Nama dokter pemeriksa" required /></div>
+          <div><label class="field-label" for="consult-specialty">Spesialisasi</label><input class="field-control" type="text" id="consult-specialty" placeholder="Dokter Sp.A / dokter umum" /></div>
+          <div><label class="field-label" for="consult-facility">Klinik / fasilitas kesehatan</label><input class="field-control" type="text" id="consult-facility" placeholder="Nama RS, klinik, atau puskesmas" /></div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div><label class="field-label" for="consult-outcome">Hasil konsultasi / kesimpulan dokter *</label><textarea class="field-control" id="consult-outcome" rows="3" required placeholder="Tuliskan ringkasan hasil pemeriksaan dan penjelasan dokter"></textarea></div>
+          <div><label class="field-label" for="consult-notes">Catatan dokter / temuan pemeriksaan</label><textarea class="field-control" id="consult-notes" rows="3" placeholder="Misalnya temuan klinis yang disampaikan dokter"></textarea></div>
+          <div><label class="field-label" for="consult-recommendation">Rekomendasi / rencana tindak lanjut</label><textarea class="field-control" id="consult-recommendation" rows="3" placeholder="Saran dokter, rencana pemantauan, atau pemeriksaan lanjutan"></textarea></div>
+          <div><label class="field-label" for="consult-next-date">Jadwal kontrol berikutnya</label><input class="field-control" type="date" id="consult-next-date" /><p class="text-[11px] text-slate-500 mt-1">Isi sesuai jadwal yang diberikan tenaga kesehatan.</p></div>
+        </div>
+        <div class="flex flex-wrap justify-end gap-2 pt-1">
+          <button type="button" id="consult-cancel-edit" class="soft-btn hidden">Batal edit</button>
+          <button type="submit" id="consult-submit" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-violet-600 hover:bg-violet-700 text-white">Simpan Konsultasi</button>
+        </div>
+      </form>
+      <div class="border-t border-slate-200 p-5">
+        <div class="flex items-center justify-between gap-2 mb-3"><h3 class="text-sm font-bold text-slate-900">Daftar Riwayat Konsultasi</h3><span id="consult-count" class="text-xs text-slate-500">0 kunjungan</span></div>
+        <div id="consultation-list" class="space-y-3"><p class="text-sm text-slate-400 text-center py-5">Belum ada konsultasi yang dicatat.</p></div>
+      </div>
+    </section>
+
+    <!-- Modul Food Diary dan Catatan Harian -->
+    <section id="diary-section" class="bg-white rounded-2xl border border-amber-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-amber-100 bg-amber-50/60">
+        <h2 class="text-base font-bold text-slate-900">Food Diary & Catatan Harian Anak</h2>
+        <p class="text-xs text-slate-600 mt-1">Catat pola makan, asupan, nafsu makan, respons setelah makan, serta kejadian atau pengamatan harian lainnya.</p>
+      </div>
+      <div class="px-5 pt-4 flex flex-wrap gap-2 border-b border-slate-200">
+        <button id="diary-tab-food" type="button" class="px-3.5 py-2 rounded-t-lg text-xs font-semibold border-b-2 border-amber-500 text-amber-800 bg-amber-50">Food Diary</button>
+        <button id="diary-tab-notes" type="button" class="px-3.5 py-2 rounded-t-lg text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700">Catatan Lainnya</button>
+      </div>
+      <div id="food-diary-panel" class="p-5 space-y-4">
+        <form id="food-diary-form" class="space-y-3">
+          <input type="hidden" id="food-edit-id" value="" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div><label class="field-label" for="food-date">Tanggal *</label><input class="field-control" type="date" id="food-date" required /></div>
+            <div><label class="field-label" for="food-meal">Waktu / jenis asupan *</label><select class="field-control" id="food-meal" required><option value="ASI">ASI</option><option value="Susu formula">Susu formula</option><option value="Sarapan">Sarapan</option><option value="Makan siang">Makan siang</option><option value="Makan malam">Makan malam</option><option value="Camilan">Camilan</option><option value="Air / minuman">Air / minuman</option><option value="Lainnya">Lainnya</option></select></div>
+            <div><label class="field-label" for="food-amount">Jumlah / porsi</label><input class="field-control" type="text" id="food-amount" placeholder="Mis. ½ mangkuk / 120 ml" /></div>
+            <div><label class="field-label" for="food-texture">Tekstur makanan</label><select class="field-control" id="food-texture"><option value="">Pilih tekstur</option><option value="Cair">Cair</option><option value="Puree / lumat">Puree / lumat</option><option value="Cincang halus">Cincang halus</option><option value="Cincang kasar">Cincang kasar</option><option value="Lunak">Lunak</option><option value="Makanan keluarga">Makanan keluarga</option><option value="Tidak berlaku">Tidak berlaku</option></select></div>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div><label class="field-label" for="food-items">Makanan / minuman yang dikonsumsi *</label><textarea class="field-control" id="food-items" rows="3" required placeholder="Tuliskan menu dan bahan makanan, termasuk sumber protein, sayur, buah, atau susu"></textarea></div>
+            <div><label class="field-label" for="food-reaction">Respons / reaksi setelah makan</label><textarea class="field-control" id="food-reaction" rows="3" placeholder="Mis. diterima baik, muntah, ruam, diare, konstipasi, atau reaksi lain yang diamati"></textarea></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="field-label" for="food-appetite">Nafsu makan</label><select class="field-control" id="food-appetite"><option value="Baik">Baik</option><option value="Cukup">Cukup</option><option value="Kurang">Kurang</option><option value="Menolak makan">Menolak makan</option><option value="Tidak dinilai">Tidak dinilai</option></select></div>
+            <div><label class="field-label" for="food-notes">Catatan tambahan</label><input class="field-control" type="text" id="food-notes" placeholder="Mis. makan dengan bantuan / menu baru diperkenalkan" /></div>
+          </div>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button type="button" id="food-cancel-edit" class="soft-btn hidden">Batal edit</button>
+            <button type="submit" id="food-submit" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-600 hover:bg-amber-700 text-white">Simpan Food Diary</button>
+          </div>
+        </form>
+        <div class="border-t border-slate-200 pt-4">
+          <div class="flex items-center justify-between gap-2 mb-3"><h3 class="text-sm font-bold text-slate-900">Riwayat Food Diary</h3><span id="food-count" class="text-xs text-slate-500">0 catatan</span></div>
+          <div id="food-diary-list" class="space-y-2"><p class="text-sm text-slate-400 text-center py-5">Belum ada catatan makanan.</p></div>
+        </div>
+      </div>
+      <div id="other-notes-panel" class="hidden p-5 space-y-4">
+        <form id="other-note-form" class="space-y-3">
+          <input type="hidden" id="other-edit-id" value="" />
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div><label class="field-label" for="other-date">Tanggal *</label><input class="field-control" type="date" id="other-date" required /></div>
+            <div><label class="field-label" for="other-category">Kategori *</label><select class="field-control" id="other-category"><option value="Kondisi / gejala">Kondisi / gejala</option><option value="Obat / suplemen">Obat / suplemen</option><option value="Tidur / aktivitas">Tidur / aktivitas</option><option value="BAB / BAK">BAB / BAK</option><option value="Imunisasi">Imunisasi</option><option value="Perkembangan">Perkembangan</option><option value="Lainnya">Lainnya</option></select></div>
+            <div><label class="field-label" for="other-title">Judul catatan *</label><input class="field-control" type="text" id="other-title" required placeholder="Mis. demam, imunisasi, pola tidur" /></div>
+          </div>
+          <div><label class="field-label" for="other-body">Uraian catatan *</label><textarea class="field-control" id="other-body" rows="4" required placeholder="Catat kejadian, waktu, kondisi yang diamati, atau informasi lain yang ingin disampaikan saat kontrol"></textarea></div>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button type="button" id="other-cancel-edit" class="soft-btn hidden">Batal edit</button>
+            <button type="submit" id="other-submit" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-700 hover:bg-slate-800 text-white">Simpan Catatan</button>
+          </div>
+        </form>
+        <div class="border-t border-slate-200 pt-4">
+          <div class="flex items-center justify-between gap-2 mb-3"><h3 class="text-sm font-bold text-slate-900">Riwayat Catatan Lainnya</h3><span id="other-count" class="text-xs text-slate-500">0 catatan</span></div>
+          <div id="other-notes-list" class="space-y-2"><p class="text-sm text-slate-400 text-center py-5">Belum ada catatan harian lainnya.</p></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Dialog pilihan komponen laporan cetak -->
+  <div id="print-options-modal" class="print-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="print-options-title" aria-hidden="true">
+    <div class="print-modal">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3">
+        <div>
+          <h2 id="print-options-title" class="text-base font-bold text-slate-900">Pilih Isi Laporan Cetak</h2>
+          <p class="text-xs text-slate-500 mt-1">Tentukan bagian yang akan dimasukkan ke PDF atau hasil cetak.</p>
+        </div>
+        <button id="btn-close-print-options" type="button" class="text-slate-400 hover:text-slate-700 text-2xl leading-none" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <label class="print-option cursor-pointer">
+            <input type="radio" name="print-preset" value="plot" checked />
+            <span><strong>Plot saja</strong><small>Profil, ringkasan indikator, dan lima grafik pertumbuhan.</small></span>
+          </label>
+          <label class="print-option cursor-pointer">
+            <input type="radio" name="print-preset" value="complete" />
+            <span><strong>Laporan lengkap</strong><small>Plot, histori ukur, konsultasi, food diary, dan catatan harian.</small></span>
+          </label>
+          <label class="print-option cursor-pointer">
+            <input type="radio" name="print-preset" value="custom" />
+            <span><strong>Pilih sendiri</strong><small>Pilih grafik dan bagian laporan yang dibutuhkan.</small></span>
+          </label>
+        </div>
+        <div id="print-custom-options" hidden class="border border-slate-200 rounded-xl p-4 space-y-3">
+          <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Komponen laporan</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="print-option"><input type="checkbox" id="print-opt-summary" checked /><span><strong>Profil & ringkasan Z-Score</strong><small>Data anak dan indikator terakhir.</small></span></label>
+            <label class="print-option"><input type="checkbox" id="print-opt-history" /><span><strong>Tabel histori pengukuran</strong><small>Semua tanggal ukur dan hasil Z-Score.</small></span></label>
+            <label class="print-option"><input type="checkbox" id="print-opt-bbpb" checked /><span><strong>Grafik BB/PB</strong><small>Berat badan menurut panjang badan.</small></span></label>
+            <label class="print-option"><input type="checkbox" id="print-opt-bbu" checked /><span><strong>Grafik BB/U</strong><small>Berat badan menurut umur.</small></span></label>
+            <label class="print-option"><input type="checkbox" id="print-opt-pbu" checked /><span><strong>Grafik PB/U</strong><small>Panjang badan menurut umur.</small></span></label>
+            <label class="print-option"><input type="checkbox" id="print-opt-lku" checked /><span><strong>Grafik LK/U</strong><small>Lingkar kepala menurut umur.</small></span></label>
+            <label class="print-option"><input type="checkbox" id="print-opt-trend" checked /><span><strong>Grafik tren Z-Score</strong><small>Perkembangan empat indikator dari waktu ke waktu.</small></span></label>
+            <label class="print-option"><input type="checkbox" id="print-opt-consult" /><span><strong>Hasil konsultasi dokter</strong><small>Dokter, hasil, catatan, rekomendasi, dan jadwal kontrol.</small></span></label>
+            <label class="print-option"><input type="checkbox" id="print-opt-food" /><span><strong>Food diary</strong><small>Asupan, jumlah, tekstur, nafsu makan, dan respons.</small></span></label>
+            <label class="print-option"><input type="checkbox" id="print-opt-notes" /><span><strong>Catatan harian lainnya</strong><small>Gejala, obat, tidur, imunisasi, dan perkembangan.</small></span></label>
+          </div>
+          <p class="text-[11px] text-slate-500">Bagian yang tidak dicentang tidak akan dimasukkan ke laporan cetak.</p>
+        </div>
+        <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-1">
+          <p class="text-[11px] text-slate-500">Format kertas: A4 landscape. Pada dialog cetak, pilih “Save as PDF” untuk menyimpan PDF.</p>
+          <div class="flex justify-end gap-2">
+            <button id="btn-cancel-print-options" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Batal</button>
+            <button id="btn-confirm-print" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-700 text-white">Lanjutkan ke Cetak</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Area laporan yang khusus ditampilkan saat dicetak -->
+  <div id="print-report" aria-hidden="true"></div>
+
+  <!-- Footer Edukatif -->
+  <footer class="bg-white border-t border-slate-200 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <p><strong>Catatan Edukatif:</strong> Aplikasi ini adalah alat bantu pencatatan dan visualisasi berdasarkan tabel rujukan yang tertanam di aplikasi (WHO Child Growth Standards 2006 / Permenkes RI No. 2 Tahun 2020). Bukan pengganti pemeriksaan atau konsultasi tenaga kesehatan. Catatan konsultasi dan diary merupakan input pengguna, bukan diagnosis otomatis. Dalam mode lokal, data tersimpan di browser/perangkat ini; ekspor Excel secara berkala untuk cadangan.</p>
+      <p class="shrink-0 text-slate-400">Anak Laki-laki 0–24 Bulan</p>
+    </div>
+  </footer>
+
+  <!-- Modal Profil Anak -->
+  <div id="modal-profile" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Pengaturan Profil Anak</h3>
+        <button id="close-profile" type="button" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+      </div>
+      <form id="profile-form" class="p-5 space-y-4">
+        <div>
+          <label for="prof-label" class="block text-xs font-semibold text-slate-600 mb-1">Label Anak (tanpa nama lengkap demi privasi)</label>
+          <input id="prof-label" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <div>
+          <label for="prof-dob" class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Lahir</label>
+          <input id="prof-dob" type="date" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Jenis Kelamin</label>
+          <input type="text" value="Laki-laki (Standar WHO 0–24 Bulan)" disabled class="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="cancel-profile" type="button" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white">Simpan Profil</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Impor Data Awal (Google Sheets / Excel / Paste) -->
+  <div id="modal-import" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Impor Data Awal (Google Sheets / Excel / Paste)</h3>
+          <p class="text-xs text-slate-500">Tambahkan atau ganti histori pengukuran dari spreadsheet Anda.</p>
+        </div>
+        <button id="close-import" type="button" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
+      </div>
+
+      <!-- Tabs -->
+      <div class="px-5 pt-3 border-b border-slate-200 flex gap-2 overflow-x-auto shrink-0">
+        <button data-tab="gsheet" type="button" class="import-tab px-3.5 py-2 text-xs sm:text-sm font-semibold border-b-2 border-sky-600 text-sky-700 whitespace-nowrap">1. Link Google Sheets</button>
+        <button data-tab="file" type="button" class="import-tab px-3.5 py-2 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 whitespace-nowrap">2. Upload Excel (.xlsx) / CSV</button>
+        <button data-tab="paste" type="button" class="import-tab px-3.5 py-2 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 whitespace-nowrap">3. Tempel (Copy-Paste)</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <!-- Mode Impor -->
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 rounded-xl p-3 border border-slate-200">
+          <div class="flex items-center gap-4 text-xs sm:text-sm">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="radio" name="import-mode" value="replace" checked class="text-sky-600 focus:ring-sky-500" />
+              <span class="font-medium text-slate-700">Ganti seluruh histori</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="radio" name="import-mode" value="merge" class="text-sky-600 focus:ring-sky-500" />
+              <span class="font-medium text-slate-700">Gabungkan (skip tanggal sama)</span>
+            </label>
+          </div>
+          <button id="btn-reset-initial" type="button" class="text-xs font-semibold text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-3 py-1.5 rounded-lg transition">
+            Reset ke 34 Data Awal Spreadsheet
+          </button>
+        </div>
+
+        <!-- Tab 1: Google Sheets -->
+        <div id="tab-gsheet" class="tab-panel space-y-3">
+          <div>
+            <label for="inp-gsheet-url" class="block text-xs font-semibold text-slate-600 mb-1">Link Google Sheets</label>
+            <input id="inp-gsheet-url" type="url" value="https://docs.google.com/spreadsheets/d/1tI3919e89Pjsia8ZC7aUE6dIMFFE_q3H/edit?gid=1428763963#gid=1428763963" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-fetch-gsheet" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition">
+              Ambil Data dari Google Sheets
+            </button>
+            <span id="gsheet-status" class="text-xs text-slate-500"></span>
+          </div>
+          <div id="gsheet-error" class="hidden rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900 space-y-1.5">
+            <p class="font-bold">Tidak dapat mengakses link Google Sheets secara langsung (akses privat / diblokir CORS).</p>
+            <p>Untuk mengimpor dari link Google Sheets, buka file tersebut &rarr; klik <strong>Bagikan (Share)</strong> &rarr; ubah Akses Umum menjadi <strong>"Siapa saja yang memiliki link" (Viewer)</strong>, lalu coba lagi.</p>
+            <p>Atau gunakan cara lebih cepat: klik <strong>Tab 2 (Upload Excel .xlsx / CSV)</strong> atau <strong>Tab 3 (Copy-Paste)</strong> langsung dari tabel Anda.</p>
+          </div>
+        </div>
+
+        <!-- Tab 2: Upload Excel / CSV -->
+        <div id="tab-file" class="tab-panel hidden space-y-3">
+          <div class="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center hover:border-sky-400 transition bg-slate-50/50">
+            <input id="inp-file-upload" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+            <label for="inp-file-upload" class="cursor-pointer flex flex-col items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-9 h-9 text-sky-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m6.75 12l-3-3m0 0l-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" /></svg>
+              <span class="text-sm font-semibold text-slate-700">Klik untuk memilih file Excel (.xlsx) atau CSV</span>
+              <span class="text-xs text-slate-500">Otomatis membaca sheet <code>Log_Pengukuran</code> jika ada, atau sheet pertama.</span>
+            </label>
+          </div>
+          <p id="file-status" class="text-xs text-slate-500"></p>
+        </div>
+
+        <!-- Tab 3: Copy-Paste -->
+        <div id="tab-paste" class="tab-panel hidden space-y-3">
+          <div>
+            <label for="inp-paste-text" class="block text-xs font-semibold text-slate-600 mb-1">Tempel baris dari Google Sheets / Excel (dipisahkan Tab atau Koma: Tanggal, BB, PB, LK, Catatan)</label>
+            <textarea id="inp-paste-text" rows="6" placeholder="Contoh:&#10;02-Sep-2025	2.84	47.0	34.0	Lahir&#10;02-Des-2026	8.30	78.0	46.0	Pengukuran terbaru" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+          </div>
+          <button id="btn-parse-paste" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition">
+            Pratinjau Data Tempel
+          </button>
+        </div>
+
+        <!-- Area Pratinjau Impor -->
+        <div id="import-preview-box" class="hidden space-y-2.5 pt-2 border-t border-slate-200">
+          <div class="flex items-center justify-between">
+            <p id="import-preview-count" class="text-xs font-bold text-emerald-700"></p>
+            <button id="btn-confirm-import" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+              Terapkan & Plot Sekarang
+            </button>
+          </div>
+          <div class="max-h-44 overflow-y-auto rounded-xl border border-slate-200">
+            <table class="min-w-full text-xs divide-y divide-slate-200">
+              <thead class="bg-slate-50 text-slate-600">
+                <tr>
+                  <th class="px-2.5 py-1.5 text-left">Tanggal</th>
+                  <th class="px-2.5 py-1.5 text-right">BB (kg)</th>
+                  <th class="px-2.5 py-1.5 text-right">PB (cm)</th>
+                  <th class="px-2.5 py-1.5 text-right">LK (cm)</th>
+                  <th class="px-2.5 py-1.5 text-left">Catatan</th>
+                </tr>
+              </thead>
+              <tbody id="import-preview-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Hapus -->
+  <div id="modal-delete" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <h3 class="text-base font-bold text-slate-900">Hapus Rekaman Pengukuran?</h3>
+      <p id="delete-desc" class="text-sm text-slate-600">Data ini akan dihapus dari histori dan grafik.</p>
+      <div class="flex justify-end gap-2">
+        <button id="cancel-delete" type="button" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">Batal</button>
+        <button id="confirm-delete" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Script Utama (ES Module untuk dukungan Firebase Firestore) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. DATA AWAL TERVERIFIKASI (34 REKAMAN SPREADSHEET PENGGUNA)
+    // =========================================================================
+    const DEFAULT_PROFILE = {
+      label: "Anak Laki-laki",
+      dob: "2025-09-02",
+      sex: "M"
+    };
+
+    const INITIAL_RECORDS = [
+      {"date":"2025-09-02","bb":2.84,"pb":47.0,"pos":"Berbaring (PB)","lk":34.0,"note":"Lahir"},
+      {"date":"2025-09-14","bb":2.75,"pb":47.0,"pos":"Berbaring (PB)","lk":34.0,"note":""},
+      {"date":"2025-09-17","bb":2.90,"pb":47.0,"pos":"Berbaring (PB)","lk":35.0,"note":""},
+      {"date":"2025-09-23","bb":3.10,"pb":49.5,"pos":"Berbaring (PB)","lk":36.0,"note":""},
+      {"date":"2025-10-04","bb":3.42,"pb":51.0,"pos":"Berbaring (PB)","lk":36.5,"note":""},
+      {"date":"2025-10-18","bb":3.96,"pb":54.5,"pos":"Berbaring (PB)","lk":38.0,"note":""},
+      {"date":"2025-10-24","bb":3.99,"pb":55.0,"pos":"Berbaring (PB)","lk":38.0,"note":""},
+      {"date":"2025-11-01","bb":4.35,"pb":57.0,"pos":"Berbaring (PB)","lk":38.5,"note":""},
+      {"date":"2025-11-08","bb":4.35,"pb":59.2,"pos":"Berbaring (PB)","lk":39.0,"note":""},
+      {"date":"2025-11-29","bb":4.70,"pb":59.2,"pos":"Berbaring (PB)","lk":39.2,"note":""},
+      {"date":"2025-12-14","bb":5.16,"pb":61.5,"pos":"Berbaring (PB)","lk":40.5,"note":""},
+      {"date":"2025-12-30","bb":5.37,"pb":61.5,"pos":"Berbaring (PB)","lk":40.5,"note":""},
+      {"date":"2026-01-09","bb":5.37,"pb":61.5,"pos":"Berbaring (PB)","lk":41.5,"note":""},
+      {"date":"2026-01-16","bb":5.45,"pb":64.0,"pos":"Berbaring (PB)","lk":42.0,"note":""},
+      {"date":"2026-02-21","bb":6.00,"pb":65.0,"pos":"Berbaring (PB)","lk":42.0,"note":""},
+      {"date":"2026-02-28","bb":6.20,"pb":68.2,"pos":"Berbaring (PB)","lk":43.0,"note":""},
+      {"date":"2026-03-14","bb":6.30,"pb":68.9,"pos":"Berbaring (PB)","lk":43.0,"note":""},
+      {"date":"2026-04-04","bb":6.60,"pb":69.6,"pos":"Berbaring (PB)","lk":44.0,"note":""},
+      {"date":"2026-04-18","bb":6.49,"pb":69.8,"pos":"Berbaring (PB)","lk":44.0,"note":""},
+      {"date":"2026-05-02","bb":6.60,"pb":68.5,"pos":"Berbaring (PB)","lk":44.0,"note":""},
+      {"date":"2026-05-13","bb":6.60,"pb":69.3,"pos":"Berbaring (PB)","lk":44.0,"note":""},
+      {"date":"2026-05-30","bb":6.90,"pb":70.5,"pos":"Berbaring (PB)","lk":44.0,"note":""},
+      {"date":"2026-06-13","bb":6.97,"pb":71.0,"pos":"Berbaring (PB)","lk":44.3,"note":""},
+      {"date":"2026-06-27","bb":7.00,"pb":72.5,"pos":"Berbaring (PB)","lk":44.0,"note":""},
+      {"date":"2026-07-03","bb":7.40,"pb":72.5,"pos":"Berbaring (PB)","lk":44.0,"note":""},
+      {"date":"2026-07-17","bb":7.44,"pb":72.5,"pos":"Berbaring (PB)","lk":45.0,"note":""},
+      {"date":"2026-08-08","bb":7.30,"pb":73.0,"pos":"Berbaring (PB)","lk":45.0,"note":""},
+      {"date":"2026-08-28","bb":7.52,"pb":73.6,"pos":"Berbaring (PB)","lk":45.0,"note":""},
+      {"date":"2026-09-02","bb":7.51,"pb":74.0,"pos":"Berbaring (PB)","lk":45.0,"note":"Usia 12 bulan"},
+      {"date":"2026-09-25","bb":7.85,"pb":75.0,"pos":"Berbaring (PB)","lk":45.5,"note":""},
+      {"date":"2026-10-23","bb":7.74,"pb":75.1,"pos":"Berbaring (PB)","lk":46.0,"note":""},
+      {"date":"2026-11-13","bb":7.90,"pb":76.0,"pos":"Berbaring (PB)","lk":45.0,"note":""},
+      {"date":"2026-11-27","bb":7.90,"pb":78.0,"pos":"Berbaring (PB)","lk":45.5,"note":""},
+      {"date":"2026-12-02","bb":8.30,"pb":78.0,"pos":"Berbaring (PB)","lk":46.0,"note":"Pengukuran terbaru"}
+    ];
+
+    // =========================================================================
+    // 2. TABEL BAKU LMS WHO CHILD GROWTH STANDARDS (2006) — LAKI-LAKI 0–24 BLN
+    // =========================================================================
+    const LMS_BBU = [
+      [0,0.3487,3.3464,0.14602],[1,0.2297,4.4709,0.13395],[2,0.1970,5.5675,0.12385],
+      [3,0.1738,6.3762,0.11727],[4,0.1553,7.0023,0.11316],[5,0.1395,7.5105,0.11080],
+      [6,0.1257,7.9340,0.10958],[7,0.1129,8.2970,0.10893],[8,0.0975,8.6151,0.10800],
+      [9,0.0820,8.9014,0.10718],[10,0.0668,9.1649,0.10675],[11,0.0518,9.4122,0.10660],
+      [12,0.0370,9.6479,0.10660],[13,0.0221,9.8749,0.10664],[14,0.0074,10.0953,0.10675],
+      [15,-0.0072,10.3108,0.10691],[16,-0.0216,10.5228,0.10711],[17,-0.0358,10.7319,0.10735],
+      [18,-0.0498,10.9385,0.10762],[19,-0.0636,11.1430,0.10791],[20,-0.0772,11.3458,0.10822],
+      [21,-0.0906,11.5471,0.10855],[22,-0.1038,11.7473,0.10889],[23,-0.1169,11.9465,0.10924],
+      [24,-0.1298,12.1515,0.10960]
+    ];
+
+    const LMS_PBU = [
+      [0,1,49.8842,0.03795],[1,1,54.7244,0.03557],[2,1,58.4249,0.03424],
+      [3,1,61.4292,0.03328],[4,1,63.8860,0.03257],[5,1,65.9026,0.03204],
+      [6,1,67.6236,0.03165],[7,1,69.1645,0.03139],[8,1,70.5994,0.03124],
+      [9,1,71.9687,0.03117],[10,1,73.2812,0.03118],[11,1,74.5388,0.03129],
+      [12,1,75.7488,0.03146],[13,1,76.9186,0.03164],[14,1,78.0497,0.03185],
+      [15,1,79.1458,0.03208],[16,1,80.2113,0.03232],[17,1,81.2487,0.03257],
+      [18,1,82.2587,0.03282],[19,1,83.2418,0.03307],[20,1,84.1996,0.03333],
+      [21,1,85.1348,0.03358],[22,1,86.0477,0.03382],[23,1,86.9410,0.03406],
+      [24,1,87.8161,0.03429]
+    ];
+
+    const LMS_LKU = [
+      [0,1,34.4618,0.03686],[1,1,37.2759,0.03326],[2,1,39.1285,0.03162],
+      [3,1,40.5135,0.03062],[4,1,41.6317,0.02991],[5,1,42.5576,0.02938],
+      [6,1,43.3306,0.02897],[7,1,43.9873,0.02874],[8,1,44.5472,0.02865],
+      [9,1,45.0326,0.02863],[10,1,45.4366,0.02863],[11,1,45.7745,0.02865],
+      [12,1,46.0689,0.02867],[13,1,46.3364,0.02872],[14,1,46.5784,0.02878],
+      [15,1,46.7989,0.02884],[16,1,47.0007,0.02890],[17,1,47.1862,0.02896],
+      [18,1,47.3575,0.02902],[19,1,47.5162,0.02908],[20,1,47.6641,0.02914],
+      [21,1,47.8024,0.02920],[22,1,47.9324,0.02925],[23,1,48.0554,0.02930],
+      [24,1,48.2703,0.02935]
+    ];
+
+    const LMS_BBPB = [
+      [45,-0.3521,2.4410,0.09182],[48,-0.3521,2.9125,0.09080],[50,-0.3521,3.3198,0.09010],
+      [52,-0.3521,3.7995,0.08945],[55,-0.3521,4.5426,0.08850],[58,-0.3521,5.4240,0.08670],
+      [60,-0.3521,6.0170,0.08530],[62,-0.3521,6.5570,0.08400],[65,-0.3521,7.4327,0.08217],
+      [68,-0.3521,8.0479,0.08168],[70,-0.3521,8.4446,0.08151],[72,-0.3521,8.8555,0.08145],
+      [74,-0.3521,9.2779,0.08148],[75,-0.3521,9.4894,0.08153],[76,-0.3521,9.6986,0.08160],
+      [77,-0.3521,9.9041,0.08169],[78,-0.3521,10.1045,0.08180],[79,-0.3521,10.3002,0.08192],
+      [80,-0.3521,10.4919,0.08206],[82,-0.3521,10.8707,0.08236],[85,-0.3521,11.4648,0.08286],
+      [88,-0.3521,12.1180,0.08338],[90,-0.3521,12.5877,0.08373],[92,-0.3521,13.0760,0.08408],
+      [95,-0.3521,13.8414,0.08462],[98,-0.3521,14.6476,0.08515],[100,-0.3521,15.2072,0.08550],
+      [102,-0.3521,15.7924,0.08586],[105,-0.3521,16.7160,0.08639]
+    ];
+
+    // =========================================================================
+    // 3. FUNGSI MATEMATIKA LMS WHO & STATUS PERMENKES 2/2020
+    // =========================================================================
+    function interpolateLMS(table, x) {
+      if (x == null || isNaN(x)) return null;
+      const minX = table[0][0];
+      const maxX = table[table.length - 1][0];
+      if (x < minX || x > maxX) return null;
+      for (let i = 0; i < table.length - 1; i++) {
+        const [x0, L0, M0, S0] = table[i];
+        const [x1, L1, M1, S1] = table[i + 1];
+        if (x >= x0 && x <= x1) {
+          const t = (x1 === x0) ? 0 : (x - x0) / (x1 - x0);
+          return {
+            L: L0 + t * (L1 - L0),
+            M: M0 + t * (M1 - M0),
+            S: S0 + t * (S1 - S0)
+          };
+        }
+      }
+      const last = table[table.length - 1];
+      return { L: last[1], M: last[2], S: last[3] };
+    }
+
+    function calcZScore(X, lms) {
+      if (X == null || isNaN(X) || X <= 0 || !lms) return null;
+      const { L, M, S } = lms;
+      if (Math.abs(L) < 1e-6) return Math.log(X / M) / S;
+      return (Math.pow(X / M, L) - 1) / (L * S);
+    }
+
+    function valueAtSD(lms, sd) {
+      if (!lms) return null;
+      const { L, M, S } = lms;
+      if (Math.abs(L) < 1e-6) return M * Math.exp(S * sd);
+      return M * Math.pow(1 + L * S * sd, 1 / L);
+    }
+
+    function calcAgeMonths(dobStr, dateStr) {
+      if (!dobStr || !dateStr) return null;
+      const d0 = new Date(dobStr + "T00:00:00");
+      const d1 = new Date(dateStr + "T00:00:00");
+      if (isNaN(d0) || isNaN(d1)) return null;
+      const diffDays = (d1 - d0) / (1000 * 60 * 60 * 24);
+      return Math.max(0, diffDays / 30.4375);
+    }
+
+    function getPBWHO(pb, pos, ageMonths) {
+      if (pb == null || isNaN(pb)) return null;
+      if (pos === "Berdiri (TB)" && ageMonths != null && ageMonths < 24) {
+        return +(pb + 0.7).toFixed(2);
+      }
+      return +pb;
+    }
+
+    function getStatusInfo(type, z) {
+      if (z == null || isNaN(z)) return { label: "Tidak dihitung", cls: "bg-slate-100 text-slate-600" };
+      if (type === "bbpb") {
+        if (z < -3) return { label: "Gizi Buruk", cls: "bg-rose-100 text-rose-800 border border-rose-200" };
+        if (z < -2) return { label: "Gizi Kurang", cls: "bg-amber-100 text-amber-800 border border-amber-200" };
+        if (z <= 1) return { label: "Gizi Baik", cls: "bg-emerald-100 text-emerald-800 border border-emerald-200" };
+        if (z <= 2) return { label: "Berisiko Gizi Lebih", cls: "bg-sky-100 text-sky-800 border border-sky-200" };
+        if (z <= 3) return { label: "Gizi Lebih", cls: "bg-orange-100 text-orange-800 border border-orange-200" };
+        return { label: "Obesitas", cls: "bg-rose-100 text-rose-800 border border-rose-200" };
+      }
+      if (type === "bbu") {
+        if (z < -3) return { label: "BB Sangat Kurang", cls: "bg-rose-100 text-rose-800 border border-rose-200" };
+        if (z < -2) return { label: "BB Kurang", cls: "bg-amber-100 text-amber-800 border border-amber-200" };
+        if (z <= 1) return { label: "BB Normal", cls: "bg-emerald-100 text-emerald-800 border border-emerald-200" };
+        return { label: "Risiko BB Lebih", cls: "bg-orange-100 text-orange-800 border border-orange-200" };
+      }
+      if (type === "pbu") {
+        if (z < -3) return { label: "Sangat Pendek", cls: "bg-rose-100 text-rose-800 border border-rose-200" };
+        if (z < -2) return { label: "Pendek (Stunted)", cls: "bg-amber-100 text-amber-800 border border-amber-200" };
+        if (z <= 3) return { label: "Normal", cls: "bg-emerald-100 text-emerald-800 border border-emerald-200" };
+        return { label: "Tinggi", cls: "bg-sky-100 text-sky-800 border border-sky-200" };
+      }
+      if (type === "lku") {
+        if (z < -2) return { label: "Mikrosefali", cls: "bg-amber-100 text-amber-800 border border-amber-200" };
+        if (z <= 2) return { label: "Normal", cls: "bg-emerald-100 text-emerald-800 border border-emerald-200" };
+        return { label: "Makrosefali", cls: "bg-orange-100 text-orange-800 border border-orange-200" };
+      }
+      return { label: "-", cls: "bg-slate-100 text-slate-600" };
+    }
+
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, ch => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+      })[ch]);
+    }
+
+    function fmtNum(v, dec = 2) {
+      if (v == null || isNaN(v)) return "-";
+      return Number(v).toFixed(dec).replace(".", ",");
+    }
+
+    function fmtZ(z) {
+      if (z == null || isNaN(z)) return "-";
+      return (z >= 0 ? "+" : "") + fmtNum(z, 2) + " SD";
+    }
+
+    function fmtDateID(iso) {
+      if (!iso) return "-";
+      const months = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+      const parts = iso.split("-");
+      if (parts.length !== 3) return iso;
+      return `${parts[2]} ${months[parseInt(parts[1], 10) - 1] || parts[1]} ${parts[0]}`;
+    }
+
+    // =========================================================================
+    // 4. STATE APLIKASI & PERSISTENSI FIREBASE FIRESTORE
+    // =========================================================================
+    let profile = { ...DEFAULT_PROFILE };
+    let records = INITIAL_RECORDS.map((r, i) => ({ ...r, id: "init-" + i }));
+    let chartRangeMode = "full"; // "full" | "zoom"
+    let sortDesc = true;
+    let searchQuery = "";
+    let pendingDeleteId = null;
+    let stagedImportRecords = [];
+    let consultations = [];
+    let diaryEntries = [];
+    const charts = {};
+    const LOCAL_STORAGE_KEY = "pantau-kurva-who-v2";
+
+    // Firebase variables
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    const appId = typeof __app_id !== "undefined" ? __app_id : "pantau-kurva-who";
+
+    function setSyncBadge(text, type = "ok") {
+      const el = document.getElementById("sync-badge");
+      if (!el) return;
+      const styles = {
+        ok: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        sync: "bg-sky-50 text-sky-700 border-sky-200",
+        local: "bg-slate-100 text-slate-600 border-slate-200"
+      };
+      const dot = { ok: "bg-emerald-500", sync: "bg-sky-500 animate-pulse", local: "bg-slate-400" };
+      el.className = `inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded-full border ${styles[type] || styles.local}`;
+      el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dot[type] || dot.local}"></span> ${text}`;
+    }
+
+    function saveToLocal() {
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({
+          profile, records, consultations, diaryEntries, updatedAt: new Date().toISOString()
+        }));
+        return true;
+      } catch (err) {
+        console.warn("Penyimpanan lokal tidak tersedia:", err);
+        return false;
+      }
+    }
+
+    function loadFromLocal() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (!raw) return false;
+        const data = JSON.parse(raw);
+        if (data.profile) profile = { ...DEFAULT_PROFILE, ...data.profile };
+        if (Array.isArray(data.records)) records = data.records;
+        if (Array.isArray(data.consultations)) consultations = data.consultations;
+        if (Array.isArray(data.diaryEntries)) diaryEntries = data.diaryEntries;
+        return true;
+      } catch (err) {
+        console.warn("Data lokal tidak dapat dibaca:", err);
+        return false;
+      }
+    }
+
+    async function initStorage() {
+      const hasLocalData = loadFromLocal();
+      if (typeof __firebase_config === "undefined" || !__firebase_config) {
+        renderAll();
+        setSyncBadge(hasLocalData ? "Tersimpan di Perangkat" : "Mode Lokal", "local");
+        return;
+      }
+      try {
+        setSyncBadge("Menyambungkan...", "sync");
+        const firebaseConfig = typeof __firebase_config === "string" ? JSON.parse(__firebase_config) : __firebase_config;
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        if (!currentUser) return;
+        const docRef = doc(db, "artifacts", appId, "users", currentUser.uid, "growth_data", "main");
+        const snap = await getDoc(docRef);
+        if (snap.exists()) {
+          const data = snap.data();
+          if (data.profile) profile = { ...DEFAULT_PROFILE, ...data.profile };
+          if (Array.isArray(data.records) && data.records.length > 0) {
+            records = data.records;
+          }
+          if (Array.isArray(data.consultations)) consultations = data.consultations;
+          if (Array.isArray(data.diaryEntries)) diaryEntries = data.diaryEntries;
+          saveToLocal();
+          renderAll();
+          setSyncBadge("Tersimpan di Cloud", "ok");
+        } else {
+          await persistToCloud();
+          setSyncBadge("Tersimpan di Cloud", "ok");
+        }
+      } catch (err) {
+        console.error("Cloud storage error:", err);
+        renderAll();
+        setSyncBadge(hasLocalData ? "Tersimpan di Perangkat" : "Mode Sesi Aktif", "local");
+      }
+    }
+
+    async function persistToCloud() {
+      const savedLocally = saveToLocal();
+      if (!db || !currentUser) {
+        setSyncBadge(savedLocally ? "Tersimpan di Perangkat" : "Mode Sesi Aktif", "local");
+        return;
+      }
+      try {
+        setSyncBadge("Menyimpan...", "sync");
+        const docRef = doc(db, "artifacts", appId, "users", currentUser.uid, "growth_data", "main");
+        await setDoc(docRef, {
+          profile,
+          records,
+          consultations,
+          diaryEntries,
+          updatedAt: new Date().toISOString()
+        });
+        setSyncBadge("Tersimpan di Cloud", "ok");
+      } catch (err) {
+        console.error("Save error:", err);
+        setSyncBadge(savedLocally ? "Tersimpan di Perangkat" : "Gagal Simpan", "local");
+      }
+    }
+
+    function showToast(msg, type = "success") {
+      const container = document.getElementById("toast-container");
+      const div = document.createElement("div");
+      const bg = type === "error" ? "bg-rose-600" : type === "warn" ? "bg-amber-600" : "bg-slate-900";
+      div.className = `${bg} text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg pointer-events-auto transition-all duration-300`;
+      div.textContent = msg;
+      container.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = "0";
+        setTimeout(() => div.remove(), 300);
+      }, 3200);
+    }
+
+    // =========================================================================
+    // 5. ENRICH RECORDS (HITUNG UMUR, Z-SCORE, DELTA BB)
+    // =========================================================================
+    function getEnrichedRecords() {
+      const sorted = [...records].sort((a, b) => a.date.localeCompare(b.date));
+      return sorted.map((rec, idx) => {
+        const age = calcAgeMonths(profile.dob, rec.date);
+        const pbWho = getPBWHO(rec.pb, rec.pos, age);
+        const lmsBbu = interpolateLMS(LMS_BBU, age);
+        const lmsPbu = interpolateLMS(LMS_PBU, age);
+        const lmsLku = interpolateLMS(LMS_LKU, age);
+        const lmsBbpb = interpolateLMS(LMS_BBPB, pbWho);
+
+        const zBbpb = calcZScore(rec.bb, lmsBbpb);
+        const zBbu = calcZScore(rec.bb, lmsBbu);
+        const zPbu = calcZScore(pbWho, lmsPbu);
+        const zLku = calcZScore(rec.lk, lmsLku);
+
+        const prev = idx > 0 ? sorted[idx - 1] : null;
+        const deltaBBg = (prev && prev.bb != null && rec.bb != null)
+          ? Math.round((rec.bb - prev.bb) * 1000)
+          : null;
+
+        return {
+          ...rec,
+          age,
+          pbWho,
+          deltaBBg,
+          zBbpb, zBbu, zPbu, zLku,
+          lmsBbpb, lmsBbu, lmsPbu, lmsLku
+        };
+      });
+    }
+
+    // =========================================================================
+    // 6. RENDER HEADER, KPI, TABEL, DAN 5 GRAFIK CHART.JS
+    // =========================================================================
+    function renderHeader() {
+      document.getElementById("hdr-label").textContent = profile.label;
+      document.getElementById("hdr-dob").textContent = fmtDateID(profile.dob);
+    }
+
+    function renderKPIs(enriched) {
+      document.getElementById("stat-total").textContent = `${enriched.length} kali`;
+      const last = enriched[enriched.length - 1];
+      if (!last) {
+        ["stat-last-date","stat-last-age","stat-delta-bb"].forEach(id => document.getElementById(id).textContent = "-");
+        return;
+      }
+
+      document.getElementById("stat-last-date").textContent = fmtDateID(last.date);
+      document.getElementById("stat-last-age").textContent = last.age != null ? `${fmtNum(last.age, 1)} bln` : "-";
+      const deltaEl = document.getElementById("stat-delta-bb");
+      if (last.deltaBBg != null) {
+        deltaEl.textContent = `${last.deltaBBg >= 0 ? "+" : ""}${last.deltaBBg} g`;
+        deltaEl.className = `text-xl font-bold mt-0.5 ${last.deltaBBg > 0 ? "text-emerald-600" : last.deltaBBg < 0 ? "text-rose-600" : "text-slate-700"}`;
+      } else {
+        deltaEl.textContent = "-";
+        deltaEl.className = "text-xl font-bold text-slate-900 mt-0.5";
+      }
+
+      // Helper untuk cari rekaman valid terakhir per indikator
+      const lastBbpb = [...enriched].reverse().find(r => r.zBbpb != null);
+      const lastBbu = [...enriched].reverse().find(r => r.zBbu != null);
+      const lastPbu = [...enriched].reverse().find(r => r.zPbu != null);
+      const lastLku = [...enriched].reverse().find(r => r.zLku != null);
+
+      // 1. BB/PB
+      if (lastBbpb) {
+        const st = getStatusInfo("bbpb", lastBbpb.zBbpb);
+        const minNorm = valueAtSD(lastBbpb.lmsBbpb, -2);
+        const med = lastBbpb.lmsBbpb.M;
+        const diff = minNorm - lastBbpb.bb;
+        document.getElementById("kpi-bbpb-badge").textContent = st.label;
+        document.getElementById("kpi-bbpb-badge").className = `text-xs font-semibold px-2.5 py-1 rounded-full ${st.cls}`;
+        document.getElementById("kpi-bbpb-val").textContent = `${fmtNum(lastBbpb.bb, 2)} kg / ${fmtNum(lastBbpb.pbWho, 1)} cm`;
+        document.getElementById("kpi-bbpb-z").textContent = fmtZ(lastBbpb.zBbpb);
+        document.getElementById("kpi-bbpb-sub").textContent = diff > 0
+          ? `Butuh +${fmtNum(diff, 2)} kg ke batas normal -2 SD (${fmtNum(minNorm, 2)} kg). Median: ${fmtNum(med, 2)} kg.`
+          : `Di atas batas normal -2 SD (${fmtNum(minNorm, 2)} kg). Median: ${fmtNum(med, 2)} kg.`;
+      }
+
+      // 2. BB/U
+      if (lastBbu) {
+        const st = getStatusInfo("bbu", lastBbu.zBbu);
+        const minNorm = valueAtSD(lastBbu.lmsBbu, -2);
+        const med = lastBbu.lmsBbu.M;
+        const diff = minNorm - lastBbu.bb;
+        document.getElementById("kpi-bbu-badge").textContent = st.label;
+        document.getElementById("kpi-bbu-badge").className = `text-xs font-semibold px-2.5 py-1 rounded-full ${st.cls}`;
+        document.getElementById("kpi-bbu-val").textContent = `${fmtNum(lastBbu.bb, 2)} kg`;
+        document.getElementById("kpi-bbu-z").textContent = fmtZ(lastBbu.zBbu);
+        document.getElementById("kpi-bbu-sub").textContent = diff > 0
+          ? `Butuh +${fmtNum(diff, 2)} kg ke batas normal -2 SD (${fmtNum(minNorm, 2)} kg). Median: ${fmtNum(med, 2)} kg.`
+          : `Di atas batas normal -2 SD (${fmtNum(minNorm, 2)} kg). Median: ${fmtNum(med, 2)} kg.`;
+      }
+
+      // 3. PB/U
+      if (lastPbu) {
+        const st = getStatusInfo("pbu", lastPbu.zPbu);
+        const med = lastPbu.lmsPbu.M;
+        const minNorm = valueAtSD(lastPbu.lmsPbu, -2);
+        document.getElementById("kpi-pbu-badge").textContent = st.label;
+        document.getElementById("kpi-pbu-badge").className = `text-xs font-semibold px-2.5 py-1 rounded-full ${st.cls}`;
+        document.getElementById("kpi-pbu-val").textContent = `${fmtNum(lastPbu.pbWho, 1)} cm`;
+        document.getElementById("kpi-pbu-z").textContent = fmtZ(lastPbu.zPbu);
+        document.getElementById("kpi-pbu-sub").textContent = `Median usia: ${fmtNum(med, 1)} cm • Batas -2 SD: ${fmtNum(minNorm, 1)} cm.`;
+      }
+
+      // 4. LK/U
+      if (lastLku) {
+        const st = getStatusInfo("lku", lastLku.zLku);
+        const med = lastLku.lmsLku.M;
+        const minNorm = valueAtSD(lastLku.lmsLku, -2);
+        document.getElementById("kpi-lku-badge").textContent = st.label;
+        document.getElementById("kpi-lku-badge").className = `text-xs font-semibold px-2.5 py-1 rounded-full ${st.cls}`;
+        document.getElementById("kpi-lku-val").textContent = `${fmtNum(lastLku.lk, 1)} cm`;
+        document.getElementById("kpi-lku-z").textContent = fmtZ(lastLku.zLku);
+        document.getElementById("kpi-lku-sub").textContent = `Median usia: ${fmtNum(med, 1)} cm • Batas -2 SD: ${fmtNum(minNorm, 1)} cm.`;
+      }
+    }
+
+    function buildWhoCurveChart(canvasId, lmsTable, enriched, config) {
+      const { xKey, yKey, zKey, statusType, xLabel, yLabel, fullMinX, fullMaxX, xStep } = config;
+
+      // Bangun kurva referensi SD dari tabel LMS
+      const refXs = [];
+      for (let x = fullMinX; x <= fullMaxX + 1e-6; x += xStep) refXs.push(+x.toFixed(2));
+
+      const curve = (sd) => refXs.map(x => ({ x, y: valueAtSD(interpolateLMS(lmsTable, x), sd) }));
+      const ptsChild = enriched
+        .filter(r => r[xKey] != null && r[yKey] != null)
+        .map(r => ({ x: r[xKey], y: r[yKey], meta: r }));
+      const lastPt = ptsChild.length > 0 ? [ptsChild[ptsChild.length - 1]] : [];
+
+      // Tentukan rentang sumbu X & Y (Penuh vs Zoom)
+      let minX = fullMinX, maxX = fullMaxX;
+      let minY, maxY;
+      if (chartRangeMode === "zoom" && ptsChild.length > 0) {
+        const xs = ptsChild.map(p => p.x);
+        const ys = ptsChild.map(p => p.y);
+        const padX = (fullMaxX - fullMinX) * 0.08;
+        minX = Math.max(fullMinX, Math.floor(Math.min(...xs) - padX));
+        maxX = Math.min(fullMaxX, Math.ceil(Math.max(...xs) + padX));
+        if (maxX - minX < xStep * 4) { minX = Math.max(fullMinX, minX - xStep * 2); maxX = Math.min(fullMaxX, maxX + xStep * 2); }
+        const refMinAtStart = valueAtSD(interpolateLMS(lmsTable, minX), -3);
+        const refMaxAtEnd = valueAtSD(interpolateLMS(lmsTable, maxX), 2);
+        minY = Math.floor(Math.min(refMinAtStart, ...ys) - 0.8);
+        maxY = Math.ceil(Math.max(refMaxAtEnd, ...ys) + 0.8);
+      } else {
+        minY = Math.floor(valueAtSD(interpolateLMS(lmsTable, fullMinX), -3) * 0.85);
+        maxY = Math.ceil(valueAtSD(interpolateLMS(lmsTable, fullMaxX), 3) * 1.03);
+      }
+
+      if (charts[canvasId]) charts[canvasId].destroy();
+      const ctx = document.getElementById(canvasId).getContext("2d");
+
+      charts[canvasId] = new Chart(ctx, {
+        type: "scatter",
+        data: {
+          datasets: [
+            // Zona Merah (< -3 SD) diisi dari bawah ke -3 SD
+            {
+              label: "-3 SD",
+              data: curve(-3),
+              showLine: true,
+              borderColor: "#dc2626",
+              borderWidth: 1.5,
+              pointRadius: 0,
+              fill: "start",
+              backgroundColor: "rgba(254, 202, 202, 0.38)",
+              order: 10
+            },
+            // Zona Kuning (-3 SD s.d. -2 SD)
+            {
+              label: "-2 SD",
+              data: curve(-2),
+              showLine: true,
+              borderColor: "#d97706",
+              borderWidth: 1.8,
+              pointRadius: 0,
+              fill: "-1",
+              backgroundColor: "rgba(254, 240, 138, 0.48)",
+              order: 9
+            },
+            // Garis Median (0 SD)
+            {
+              label: "0 SD (Median)",
+              data: curve(0),
+              showLine: true,
+              borderColor: "#15803d",
+              borderWidth: 2.2,
+              pointRadius: 0,
+              fill: false,
+              order: 7
+            },
+            // Zona Hijau (-2 SD s.d. +2 SD)
+            {
+              label: "+2 SD",
+              data: curve(2),
+              showLine: true,
+              borderColor: "#d97706",
+              borderWidth: 1.5,
+              borderDash: [4, 3],
+              pointRadius: 0,
+              fill: 1, // isi ke dataset index 1 (-2 SD)
+              backgroundColor: "rgba(187, 247, 208, 0.42)",
+              order: 8
+            },
+            // Zona Oranye (+2 SD s.d. +3 SD)
+            {
+              label: "+3 SD",
+              data: curve(3),
+              showLine: true,
+              borderColor: "#ea580c",
+              borderWidth: 1.2,
+              borderDash: [3, 3],
+              pointRadius: 0,
+              fill: "-1",
+              backgroundColor: "rgba(254, 215, 170, 0.35)",
+              order: 11
+            },
+            // Garis Histori Anak
+            {
+              label: "Histori Anak",
+              data: ptsChild,
+              showLine: true,
+              borderColor: "#2563eb",
+              backgroundColor: "#3b82f6",
+              borderWidth: 2.2,
+              pointRadius: 3.5,
+              pointHoverRadius: 6,
+              tension: 0.15,
+              order: 2
+            },
+            // Titik Posisi Terakhir
+            {
+              label: "Posisi Terakhir",
+              data: lastPt,
+              showLine: false,
+              borderColor: "#ffffff",
+              backgroundColor: "#dc2626",
+              borderWidth: 2,
+              pointRadius: 7.5,
+              pointHoverRadius: 9,
+              pointStyle: "rectRot",
+              order: 1
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "nearest", intersect: false },
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: {
+                boxWidth: 12,
+                font: { size: 11 },
+                filter: (item) => ["Histori Anak", "Posisi Terakhir", "0 SD (Median)", "-2 SD", "-3 SD"].includes(item.text)
+              }
+            },
+            tooltip: {
+              filter: (ctxItem) => ctxItem.dataset.label === "Histori Anak" || ctxItem.dataset.label === "Posisi Terakhir",
+              callbacks: {
+                title: (items) => {
+                  const m = items[0]?.raw?.meta;
+                  return m ? `${fmtDateID(m.date)} (Umur ${fmtNum(m.age, 1)} bln)` : "";
+                },
+                label: (item) => {
+                  const m = item.raw?.meta;
+                  if (!m) return "";
+                  const st = getStatusInfo(statusType, m[zKey]).label;
+                  return [
+                    `BB: ${fmtNum(m.bb, 2)} kg | PB WHO: ${fmtNum(m.pbWho, 1)} cm | LK: ${fmtNum(m.lk, 1)} cm`,
+                    `Z-Score: ${fmtZ(m[zKey])} (${st})`
+                  ];
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              type: "linear",
+              min: minX,
+              max: maxX,
+              title: { display: true, text: xLabel, font: { size: 11, weight: "600" }, color: "#475569" },
+              grid: { color: "rgba(148, 163, 184, 0.2)" }
+            },
+            y: {
+              type: "linear",
+              min: minY,
+              max: maxY,
+              title: { display: true, text: yLabel, font: { size: 11, weight: "600" }, color: "#475569" },
+              grid: { color: "rgba(148, 163, 184, 0.2)" }
+            }
+          }
+        }
+      });
+    }
+
+    function buildZTrendChart(enriched) {
+      const canvasId = "chart-ztrend";
+      if (charts[canvasId]) charts[canvasId].destroy();
+      const ctx = document.getElementById(canvasId).getContext("2d");
+
+      const ages = enriched.map(r => r.age).filter(a => a != null);
+      const minX = chartRangeMode === "zoom" && ages.length ? Math.max(0, Math.floor(Math.min(...ages) - 0.5)) : 0;
+      const maxX = chartRangeMode === "zoom" && ages.length ? Math.min(24, Math.ceil(Math.max(...ages) + 0.5)) : 24;
+
+      const guide = (y, label, color, dash = [5, 4]) => ({
+        label,
+        data: [{ x: minX, y }, { x: maxX, y }],
+        showLine: true,
+        borderColor: color,
+        borderWidth: y === 0 ? 1.8 : 1.3,
+        borderDash: y === 0 ? [] : dash,
+        pointRadius: 0,
+        order: 10
+      });
+
+      const mkSeries = (key, label, color) => ({
+        label,
+        data: enriched.filter(r => r.age != null && r[key] != null).map(r => ({ x: r.age, y: r[key], meta: r })),
+        showLine: true,
+        borderColor: color,
+        backgroundColor: color,
+        borderWidth: 2.2,
+        pointRadius: 3.2,
+        pointHoverRadius: 5.5,
+        tension: 0.15,
+        order: 2
+      });
+
+      charts[canvasId] = new Chart(ctx, {
+        type: "scatter",
+        data: {
+          datasets: [
+            guide(2, "+2 SD", "#ea580c"),
+            guide(0, "0 SD (Median)", "#15803d"),
+            guide(-2, "-2 SD (Batas Normal)", "#d97706"),
+            guide(-3, "-3 SD (Batas Buruk)", "#dc2626"),
+            mkSeries("zBbpb", "Z BB/PB", "#dc2626"),
+            mkSeries("zBbu", "Z BB/U", "#2563eb"),
+            mkSeries("zPbu", "Z PB/U", "#059669"),
+            mkSeries("zLku", "Z LK/U", "#7c3aed")
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "nearest", intersect: false },
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: {
+                boxWidth: 12,
+                font: { size: 11 },
+                filter: (item) => item.text.startsWith("Z ")
+              }
+            },
+            tooltip: {
+              filter: (c) => c.dataset.label.startsWith("Z "),
+              callbacks: {
+                title: (items) => {
+                  const m = items[0]?.raw?.meta;
+                  return m ? `${fmtDateID(m.date)} (Umur ${fmtNum(m.age, 1)} bln)` : "";
+                },
+                label: (item) => `${item.dataset.label}: ${fmtZ(item.raw.y)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              type: "linear",
+              min: minX,
+              max: maxX,
+              title: { display: true, text: "Umur (Bulan)", font: { size: 11, weight: "600" }, color: "#475569" },
+              grid: { color: "rgba(148, 163, 184, 0.2)" }
+            },
+            y: {
+              type: "linear",
+              min: -4,
+              max: 3,
+              title: { display: true, text: "Z-Score (SD)", font: { size: 11, weight: "600" }, color: "#475569" },
+              grid: { color: "rgba(148, 163, 184, 0.2)" }
+            }
+          }
+        }
+      });
+    }
+
+    function renderCharts(enriched) {
+      buildWhoCurveChart("chart-bbpb", LMS_BBPB, enriched, {
+        xKey: "pbWho", yKey: "bb", zKey: "zBbpb", statusType: "bbpb",
+        xLabel: "Panjang Badan WHO (cm)", yLabel: "Berat Badan (kg)",
+        fullMinX: 45, fullMaxX: 105, xStep: 1
+      });
+      buildWhoCurveChart("chart-bbu", LMS_BBU, enriched, {
+        xKey: "age", yKey: "bb", zKey: "zBbu", statusType: "bbu",
+        xLabel: "Umur (Bulan)", yLabel: "Berat Badan (kg)",
+        fullMinX: 0, fullMaxX: 24, xStep: 0.5
+      });
+      buildWhoCurveChart("chart-pbu", LMS_PBU, enriched, {
+        xKey: "age", yKey: "pbWho", zKey: "zPbu", statusType: "pbu",
+        xLabel: "Umur (Bulan)", yLabel: "Panjang Badan WHO (cm)",
+        fullMinX: 0, fullMaxX: 24, xStep: 0.5
+      });
+      buildWhoCurveChart("chart-lku", LMS_LKU, enriched, {
+        xKey: "age", yKey: "lk", zKey: "zLku", statusType: "lku",
+        xLabel: "Umur (Bulan)", yLabel: "Lingkar Kepala (cm)",
+        fullMinX: 0, fullMaxX: 24, xStep: 0.5
+      });
+      buildZTrendChart(enriched);
+    }
+
+    function renderTable(enriched) {
+      const tbody = document.getElementById("history-tbody");
+      const q = searchQuery.trim().toLowerCase();
+      let list = enriched.map((r, i) => ({ ...r, seq: i + 1 }));
+      if (q) {
+        list = list.filter(r =>
+          r.date.toLowerCase().includes(q) ||
+          fmtDateID(r.date).toLowerCase().includes(q) ||
+          (r.note || "").toLowerCase().includes(q)
+        );
+      }
+      if (sortDesc) list.reverse();
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="13" class="px-4 py-8 text-center text-slate-400">Belum ada data yang cocok.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(r => {
+        const st = getStatusInfo("bbpb", r.zBbpb);
+        const deltaHtml = r.deltaBBg == null
+          ? `<span class="text-slate-400">-</span>`
+          : `<span class="font-semibold ${r.deltaBBg > 0 ? "text-emerald-600" : r.deltaBBg < 0 ? "text-rose-600" : "text-slate-500"}">${r.deltaBBg > 0 ? "+" : ""}${r.deltaBBg}</span>`;
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="px-3 py-2.5 text-slate-500">${r.seq}</td>
+            <td class="px-3 py-2.5 font-medium text-slate-900 whitespace-nowrap">${fmtDateID(r.date)}</td>
+            <td class="px-3 py-2.5 text-right text-slate-700">${fmtNum(r.age, 1)}</td>
+            <td class="px-3 py-2.5 text-right font-semibold text-slate-900">${fmtNum(r.bb, 2)}</td>
+            <td class="px-3 py-2.5 text-right">${deltaHtml}</td>
+            <td class="px-3 py-2.5 text-right text-slate-700">${fmtNum(r.pbWho, 1)}${r.pos === "Berdiri (TB)" ? ' <span class="text-[10px] text-sky-600" title="Terkoreksi +0,7 cm dari berdiri">(+0,7)</span>' : ""}</td>
+            <td class="px-3 py-2.5 text-right text-slate-700">${fmtNum(r.lk, 1)}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap">
+              <span class="font-semibold text-slate-800 mr-1.5">${fmtZ(r.zBbpb)}</span>
+              <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${st.cls}">${st.label}</span>
+            </td>
+            <td class="px-3 py-2.5 text-right whitespace-nowrap text-slate-700">${fmtZ(r.zBbu)}</td>
+            <td class="px-3 py-2.5 text-right whitespace-nowrap text-slate-700">${fmtZ(r.zPbu)}</td>
+            <td class="px-3 py-2.5 text-right whitespace-nowrap text-slate-700">${fmtZ(r.zLku)}</td>
+            <td class="px-3 py-2.5 text-slate-600 max-w-[180px] truncate" title="${(r.note || "").replace(/"/g, "&quot;")}">${r.note || "-"}</td>
+            <td class="px-3 py-2.5 text-center whitespace-nowrap">
+              <button data-edit="${r.id}" type="button" class="text-sky-600 hover:text-sky-800 font-semibold mr-2">Edit</button>
+              <button data-del="${r.id}" type="button" class="text-rose-600 hover:text-rose-800 font-semibold">Hapus</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderConsultations() {
+      const list = [...consultations].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+      document.getElementById("consult-count").textContent = `${list.length} kunjungan`;
+      const host = document.getElementById("consultation-list");
+      if (!list.length) {
+        host.innerHTML = '<p class="text-sm text-slate-400 text-center py-5">Belum ada konsultasi yang dicatat.</p>';
+        return;
+      }
+      host.innerHTML = list.map(c => `
+        <article class="diary-card">
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+            <div>
+              <p class="text-xs font-semibold text-violet-700">${escapeHTML(fmtDateID(c.date))}</p>
+              <h4 class="text-sm font-bold text-slate-900 mt-1">${escapeHTML(c.doctor || "Dokter tidak dicantumkan")}</h4>
+              <p class="text-xs text-slate-500">${escapeHTML([c.specialty, c.facility].filter(Boolean).join(" • ") || "Spesialisasi/fasilitas belum diisi")}</p>
+            </div>
+            <div class="flex gap-2 shrink-0">
+              <button type="button" data-consult-edit="${escapeHTML(c.id)}" class="text-xs font-semibold text-sky-700 hover:text-sky-900">Edit</button>
+              <button type="button" data-consult-delete="${escapeHTML(c.id)}" class="text-xs font-semibold text-rose-600 hover:text-rose-800">Hapus</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mt-3 text-xs">
+            <div><p class="font-semibold text-slate-600 mb-1">Hasil konsultasi</p><p class="entry-copy text-slate-700">${escapeHTML(c.outcome || "-")}</p></div>
+            <div><p class="font-semibold text-slate-600 mb-1">Catatan dokter / temuan</p><p class="entry-copy text-slate-700">${escapeHTML(c.notes || "-")}</p></div>
+            <div><p class="font-semibold text-slate-600 mb-1">Rekomendasi / tindak lanjut</p><p class="entry-copy text-slate-700">${escapeHTML(c.recommendation || "-")}</p></div>
+            <div><p class="font-semibold text-slate-600 mb-1">Kontrol berikutnya</p><p class="text-slate-700">${c.nextDate ? escapeHTML(fmtDateID(c.nextDate)) : "Belum dijadwalkan"}</p></div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function renderDiary() {
+      const foods = diaryEntries.filter(e => e.type === "food").sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+      const notes = diaryEntries.filter(e => e.type === "note").sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+      document.getElementById("food-count").textContent = `${foods.length} catatan`;
+      document.getElementById("other-count").textContent = `${notes.length} catatan`;
+      const foodHost = document.getElementById("food-diary-list");
+      const noteHost = document.getElementById("other-notes-list");
+      foodHost.innerHTML = foods.length ? foods.map(e => `
+        <article class="diary-card">
+          <div class="flex flex-col sm:flex-row sm:justify-between gap-2">
+            <div><p class="text-xs font-semibold text-amber-700">${escapeHTML(fmtDateID(e.date))} • ${escapeHTML(e.meal || "Asupan")}</p><h4 class="text-sm font-bold text-slate-900 mt-1">${escapeHTML(e.items || "Catatan asupan")}</h4></div>
+            <div class="flex gap-2 shrink-0"><button type="button" data-food-edit="${escapeHTML(e.id)}" class="text-xs font-semibold text-sky-700">Edit</button><button type="button" data-food-delete="${escapeHTML(e.id)}" class="text-xs font-semibold text-rose-600">Hapus</button></div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 text-xs">
+            <div><span class="text-slate-500">Jumlah:</span> <strong>${escapeHTML(e.amount || "-")}</strong></div>
+            <div><span class="text-slate-500">Tekstur:</span> <strong>${escapeHTML(e.texture || "-")}</strong></div>
+            <div><span class="text-slate-500">Nafsu makan:</span> <strong>${escapeHTML(e.appetite || "-")}</strong></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 text-xs">
+            <div><p class="font-semibold text-slate-600 mb-1">Respons / reaksi</p><p class="entry-copy text-slate-700">${escapeHTML(e.reaction || "-")}</p></div>
+            <div><p class="font-semibold text-slate-600 mb-1">Catatan tambahan</p><p class="entry-copy text-slate-700">${escapeHTML(e.notes || "-")}</p></div>
+          </div>
+        </article>
+      `).join("") : '<p class="text-sm text-slate-400 text-center py-5">Belum ada catatan makanan.</p>';
+      noteHost.innerHTML = notes.length ? notes.map(e => `
+        <article class="diary-card">
+          <div class="flex flex-col sm:flex-row sm:justify-between gap-2">
+            <div><p class="text-xs font-semibold text-slate-500">${escapeHTML(fmtDateID(e.date))} • ${escapeHTML(e.category || "Catatan")}</p><h4 class="text-sm font-bold text-slate-900 mt-1">${escapeHTML(e.title || "Catatan harian")}</h4></div>
+            <div class="flex gap-2 shrink-0"><button type="button" data-note-edit="${escapeHTML(e.id)}" class="text-xs font-semibold text-sky-700">Edit</button><button type="button" data-note-delete="${escapeHTML(e.id)}" class="text-xs font-semibold text-rose-600">Hapus</button></div>
+          </div>
+          <p class="entry-copy text-xs text-slate-700 mt-3">${escapeHTML(e.body || "")}</p>
+        </article>
+      `).join("") : '<p class="text-sm text-slate-400 text-center py-5">Belum ada catatan harian lainnya.</p>';
+    }
+
+    function renderAll() {
+      renderHeader();
+      const enriched = getEnrichedRecords();
+      renderKPIs(enriched);
+      renderCharts(enriched);
+      renderTable(enriched);
+      renderConsultations();
+      renderDiary();
+      updateLivePreview();
+    }
+
+    // =========================================================================
+    // 7. LIVE PREVIEW & FORM INPUT / EDIT / HAPUS
+    // =========================================================================
+    function updateLivePreview() {
+      const dateStr = document.getElementById("inp-date").value;
+      const bb = parseFloat(document.getElementById("inp-bb").value);
+      const pb = parseFloat(document.getElementById("inp-pb").value);
+      const pos = document.getElementById("inp-pos").value;
+      const lk = parseFloat(document.getElementById("inp-lk").value);
+
+      const age = calcAgeMonths(profile.dob, dateStr);
+      const pbWho = getPBWHO(pb, pos, age);
+
+      const zBbpb = calcZScore(bb, interpolateLMS(LMS_BBPB, pbWho));
+      const zBbu = calcZScore(bb, interpolateLMS(LMS_BBU, age));
+      const zPbu = calcZScore(pbWho, interpolateLMS(LMS_PBU, age));
+      const zLku = calcZScore(lk, interpolateLMS(LMS_LKU, age));
+
+      document.getElementById("prev-age").innerHTML = `Umur: <strong>${age != null ? fmtNum(age, 1) + " bln" : "-"}</strong>`;
+      const stBbpb = getStatusInfo("bbpb", zBbpb);
+      document.getElementById("prev-bbpb").innerHTML = `BB/PB: <strong>${fmtZ(zBbpb)}</strong> ${zBbpb != null ? `<span class="ml-1 text-[11px] px-2 py-0.5 rounded-full ${stBbpb.cls}">${stBbpb.label}</span>` : ""}`;
+      document.getElementById("prev-bbu").innerHTML = `BB/U: <strong>${fmtZ(zBbu)}</strong>`;
+      document.getElementById("prev-pbu").innerHTML = `PB/U: <strong>${fmtZ(zPbu)}</strong>`;
+      document.getElementById("prev-lku").innerHTML = `LK/U: <strong>${fmtZ(zLku)}</strong>`;
+    }
+
+    ["inp-date", "inp-bb", "inp-pb", "inp-pos", "inp-lk"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updateLivePreview);
+      document.getElementById(id).addEventListener("change", updateLivePreview);
+    });
+
+    function resetForm() {
+      document.getElementById("edit-id").value = "";
+      document.getElementById("form-title").textContent = "Catat Pengukuran Baru";
+      document.getElementById("btn-submit-text").textContent = "Simpan & Plot";
+      document.getElementById("btn-cancel-edit").classList.add("hidden");
+      document.getElementById("inp-date").value = localDateInput();
+      document.getElementById("inp-bb").value = "";
+      document.getElementById("inp-pb").value = "";
+      document.getElementById("inp-pos").value = "Berbaring (PB)";
+      document.getElementById("inp-lk").value = "";
+      document.getElementById("inp-note").value = "";
+      updateLivePreview();
+    }
+
+    document.getElementById("measurement-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById("edit-id").value;
+      const date = document.getElementById("inp-date").value;
+      const bb = parseFloat(document.getElementById("inp-bb").value);
+      const pb = parseFloat(document.getElementById("inp-pb").value);
+      const pos = document.getElementById("inp-pos").value;
+      const lkVal = document.getElementById("inp-lk").value;
+      const lk = lkVal !== "" ? parseFloat(lkVal) : null;
+      const note = document.getElementById("inp-note").value.trim();
+
+      if (!date || isNaN(bb) || isNaN(pb)) {
+        showToast("Mohon isi Tanggal, Berat Badan, dan Panjang Badan.", "error");
+        return;
+      }
+
+      if (editId) {
+        records = records.map(r => r.id === editId ? { ...r, date, bb, pb, pos, lk, note } : r);
+        showToast("Rekaman pengukuran berhasil diperbarui.");
+      } else {
+        records.push({ id: "rec-" + Date.now(), date, bb, pb, pos, lk, note });
+        showToast("Pengukuran baru disimpan & di-plot otomatis.");
+      }
+
+      resetForm();
+      renderAll();
+      await persistToCloud();
+    });
+
+    document.getElementById("btn-cancel-edit").addEventListener("click", resetForm);
+
+    // Delegasi klik Edit & Hapus di tabel
+    document.getElementById("history-tbody").addEventListener("click", (e) => {
+      const editBtn = e.target.closest("[data-edit]");
+      const delBtn = e.target.closest("[data-del]");
+      if (editBtn) {
+        const id = editBtn.getAttribute("data-edit");
+        const rec = records.find(r => r.id === id);
+        if (!rec) return;
+        document.getElementById("edit-id").value = rec.id;
+        document.getElementById("form-title").textContent = `Edit Pengukuran (${fmtDateID(rec.date)})`;
+        document.getElementById("btn-submit-text").textContent = "Simpan Perubahan";
+        document.getElementById("btn-cancel-edit").classList.remove("hidden");
+        document.getElementById("inp-date").value = rec.date;
+        document.getElementById("inp-bb").value = rec.bb;
+        document.getElementById("inp-pb").value = rec.pb;
+        document.getElementById("inp-pos").value = rec.pos || "Berbaring (PB)";
+        document.getElementById("inp-lk").value = rec.lk != null ? rec.lk : "";
+        document.getElementById("inp-note").value = rec.note || "";
+        updateLivePreview();
+        document.getElementById("measurement-form").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      if (delBtn) {
+        pendingDeleteId = delBtn.getAttribute("data-del");
+        const rec = records.find(r => r.id === pendingDeleteId);
+        document.getElementById("delete-desc").textContent = rec
+          ? `Hapus data tanggal ${fmtDateID(rec.date)} (BB ${fmtNum(rec.bb, 2)} kg, PB ${fmtNum(rec.pb, 1)} cm)?`
+          : "Hapus rekaman ini?";
+        document.getElementById("modal-delete").classList.remove("hidden");
+        document.getElementById("modal-delete").classList.add("flex");
+      }
+    });
+
+    document.getElementById("cancel-delete").addEventListener("click", () => {
+      pendingDeleteId = null;
+      document.getElementById("modal-delete").classList.add("hidden");
+      document.getElementById("modal-delete").classList.remove("flex");
+    });
+
+    document.getElementById("confirm-delete").addEventListener("click", async () => {
+      if (pendingDeleteId) {
+        records = records.filter(r => r.id !== pendingDeleteId);
+        pendingDeleteId = null;
+        renderAll();
+        await persistToCloud();
+        showToast("Rekaman berhasil dihapus.");
+      }
+      document.getElementById("modal-delete").classList.add("hidden");
+      document.getElementById("modal-delete").classList.remove("flex");
+    });
+
+    // =========================================================================
+    // 7A. FORM RIWAYAT KONSULTASI, FOOD DIARY, DAN CATATAN HARIAN
+    // =========================================================================
+    function makeEntryId(prefix) {
+      return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function resetConsultationForm() {
+      document.getElementById("consultation-form").reset();
+      document.getElementById("consult-edit-id").value = "";
+      document.getElementById("consult-date").value = localDateInput();
+      document.getElementById("consult-submit").textContent = "Simpan Konsultasi";
+      document.getElementById("consult-cancel-edit").classList.add("hidden");
+    }
+
+    document.getElementById("consultation-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("consult-edit-id").value;
+      const entry = {
+        id: id || makeEntryId("consult"),
+        date: document.getElementById("consult-date").value,
+        doctor: document.getElementById("consult-doctor").value.trim(),
+        specialty: document.getElementById("consult-specialty").value.trim(),
+        facility: document.getElementById("consult-facility").value.trim(),
+        outcome: document.getElementById("consult-outcome").value.trim(),
+        notes: document.getElementById("consult-notes").value.trim(),
+        recommendation: document.getElementById("consult-recommendation").value.trim(),
+        nextDate: document.getElementById("consult-next-date").value
+      };
+      if (!entry.date || !entry.doctor || !entry.outcome) {
+        showToast("Tanggal, nama dokter, dan hasil konsultasi wajib diisi.", "warn");
+        return;
+      }
+      if (id) consultations = consultations.map(c => c.id === id ? entry : c);
+      else consultations.push(entry);
+      resetConsultationForm();
+      renderConsultations();
+      await persistToCloud();
+      showToast(id ? "Riwayat konsultasi diperbarui." : "Riwayat konsultasi disimpan.");
+    });
+
+    document.getElementById("consult-cancel-edit").addEventListener("click", resetConsultationForm);
+    document.getElementById("consultation-list").addEventListener("click", async (e) => {
+      const edit = e.target.closest("[data-consult-edit]");
+      const del = e.target.closest("[data-consult-delete]");
+      if (edit) {
+        const c = consultations.find(x => x.id === edit.getAttribute("data-consult-edit"));
+        if (!c) return;
+        document.getElementById("consult-edit-id").value = c.id;
+        document.getElementById("consult-date").value = c.date || "";
+        document.getElementById("consult-doctor").value = c.doctor || "";
+        document.getElementById("consult-specialty").value = c.specialty || "";
+        document.getElementById("consult-facility").value = c.facility || "";
+        document.getElementById("consult-outcome").value = c.outcome || "";
+        document.getElementById("consult-notes").value = c.notes || "";
+        document.getElementById("consult-recommendation").value = c.recommendation || "";
+        document.getElementById("consult-next-date").value = c.nextDate || "";
+        document.getElementById("consult-submit").textContent = "Simpan Perubahan";
+        document.getElementById("consult-cancel-edit").classList.remove("hidden");
+        document.getElementById("consultation-form").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      if (del) {
+        const id = del.getAttribute("data-consult-delete");
+        if (confirm("Hapus riwayat konsultasi ini?")) {
+          consultations = consultations.filter(c => c.id !== id);
+          renderConsultations();
+          await persistToCloud();
+          showToast("Riwayat konsultasi dihapus.");
+        }
+      }
+    });
+
+    function resetFoodForm() {
+      document.getElementById("food-diary-form").reset();
+      document.getElementById("food-edit-id").value = "";
+      document.getElementById("food-date").value = localDateInput();
+      document.getElementById("food-submit").textContent = "Simpan Food Diary";
+      document.getElementById("food-cancel-edit").classList.add("hidden");
+    }
+
+    document.getElementById("food-diary-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("food-edit-id").value;
+      const entry = {
+        id: id || makeEntryId("food"), type: "food",
+        date: document.getElementById("food-date").value,
+        meal: document.getElementById("food-meal").value,
+        amount: document.getElementById("food-amount").value.trim(),
+        texture: document.getElementById("food-texture").value,
+        items: document.getElementById("food-items").value.trim(),
+        reaction: document.getElementById("food-reaction").value.trim(),
+        appetite: document.getElementById("food-appetite").value,
+        notes: document.getElementById("food-notes").value.trim()
+      };
+      if (!entry.date || !entry.items) {
+        showToast("Tanggal dan jenis makanan/minuman wajib diisi.", "warn");
+        return;
+      }
+      if (id) diaryEntries = diaryEntries.map(x => x.id === id ? entry : x);
+      else diaryEntries.push(entry);
+      resetFoodForm();
+      renderDiary();
+      await persistToCloud();
+      showToast(id ? "Catatan food diary diperbarui." : "Food diary disimpan.");
+    });
+    document.getElementById("food-cancel-edit").addEventListener("click", resetFoodForm);
+
+    function resetOtherForm() {
+      document.getElementById("other-note-form").reset();
+      document.getElementById("other-edit-id").value = "";
+      document.getElementById("other-date").value = localDateInput();
+      document.getElementById("other-submit").textContent = "Simpan Catatan";
+      document.getElementById("other-cancel-edit").classList.add("hidden");
+    }
+
+    document.getElementById("other-note-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("other-edit-id").value;
+      const entry = {
+        id: id || makeEntryId("note"), type: "note",
+        date: document.getElementById("other-date").value,
+        category: document.getElementById("other-category").value,
+        title: document.getElementById("other-title").value.trim(),
+        body: document.getElementById("other-body").value.trim()
+      };
+      if (!entry.date || !entry.title || !entry.body) {
+        showToast("Tanggal, judul, dan uraian catatan wajib diisi.", "warn");
+        return;
+      }
+      if (id) diaryEntries = diaryEntries.map(x => x.id === id ? entry : x);
+      else diaryEntries.push(entry);
+      resetOtherForm();
+      renderDiary();
+      await persistToCloud();
+      showToast(id ? "Catatan harian diperbarui." : "Catatan harian disimpan.");
+    });
+    document.getElementById("other-cancel-edit").addEventListener("click", resetOtherForm);
+
+    document.getElementById("food-diary-list").addEventListener("click", async (e) => {
+      const edit = e.target.closest("[data-food-edit]");
+      const del = e.target.closest("[data-food-delete]");
+      if (edit) {
+        const entry = diaryEntries.find(x => x.id === edit.getAttribute("data-food-edit"));
+        if (!entry) return;
+        document.getElementById("food-edit-id").value = entry.id;
+        document.getElementById("food-date").value = entry.date || "";
+        document.getElementById("food-meal").value = entry.meal || "ASI";
+        document.getElementById("food-amount").value = entry.amount || "";
+        document.getElementById("food-texture").value = entry.texture || "";
+        document.getElementById("food-items").value = entry.items || "";
+        document.getElementById("food-reaction").value = entry.reaction || "";
+        document.getElementById("food-appetite").value = entry.appetite || "Tidak dinilai";
+        document.getElementById("food-notes").value = entry.notes || "";
+        document.getElementById("food-submit").textContent = "Simpan Perubahan";
+        document.getElementById("food-cancel-edit").classList.remove("hidden");
+        document.getElementById("food-diary-form").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      if (del) {
+        const id = del.getAttribute("data-food-delete");
+        if (confirm("Hapus catatan food diary ini?")) {
+          diaryEntries = diaryEntries.filter(x => x.id !== id);
+          renderDiary(); await persistToCloud(); showToast("Catatan food diary dihapus.");
+        }
+      }
+    });
+
+    document.getElementById("other-notes-list").addEventListener("click", async (e) => {
+      const edit = e.target.closest("[data-note-edit]");
+      const del = e.target.closest("[data-note-delete]");
+      if (edit) {
+        const entry = diaryEntries.find(x => x.id === edit.getAttribute("data-note-edit"));
+        if (!entry) return;
+        document.getElementById("other-edit-id").value = entry.id;
+        document.getElementById("other-date").value = entry.date || "";
+        document.getElementById("other-category").value = entry.category || "Lainnya";
+        document.getElementById("other-title").value = entry.title || "";
+        document.getElementById("other-body").value = entry.body || "";
+        document.getElementById("other-submit").textContent = "Simpan Perubahan";
+        document.getElementById("other-cancel-edit").classList.remove("hidden");
+        document.getElementById("other-note-form").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      if (del) {
+        const id = del.getAttribute("data-note-delete");
+        if (confirm("Hapus catatan harian ini?")) {
+          diaryEntries = diaryEntries.filter(x => x.id !== id);
+          renderDiary(); await persistToCloud(); showToast("Catatan harian dihapus.");
+        }
+      }
+    });
+
+    function setDiaryTab(tab) {
+      const foodOn = tab === "food";
+      document.getElementById("food-diary-panel").classList.toggle("hidden", !foodOn);
+      document.getElementById("other-notes-panel").classList.toggle("hidden", foodOn);
+      document.getElementById("diary-tab-food").className = foodOn
+        ? "px-3.5 py-2 rounded-t-lg text-xs font-semibold border-b-2 border-amber-500 text-amber-800 bg-amber-50"
+        : "px-3.5 py-2 rounded-t-lg text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700";
+      document.getElementById("diary-tab-notes").className = !foodOn
+        ? "px-3.5 py-2 rounded-t-lg text-xs font-semibold border-b-2 border-slate-600 text-slate-800 bg-slate-50"
+        : "px-3.5 py-2 rounded-t-lg text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700";
+    }
+    document.getElementById("diary-tab-food").addEventListener("click", () => setDiaryTab("food"));
+    document.getElementById("diary-tab-notes").addEventListener("click", () => setDiaryTab("notes"));
+
+    function localDateInput() {
+      const d = new Date();
+      const offset = d.getTimezoneOffset();
+      return new Date(d.getTime() - offset * 60000).toISOString().slice(0, 10);
+    }
+
+    document.getElementById("btn-open-consult").addEventListener("click", () => {
+      document.getElementById("consultation-section").scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("consult-doctor").focus({ preventScroll: true });
+    });
+    document.getElementById("btn-open-diary").addEventListener("click", () => {
+      document.getElementById("diary-section").scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("food-items").focus({ preventScroll: true });
+    });
+
+    // =========================================================================
+    // 8. KONTROL TOGGLE GRAFIK, SORTING, SEARCH, PROFIL
+    // =========================================================================
+    document.getElementById("btn-range-full").addEventListener("click", () => {
+      chartRangeMode = "full";
+      document.getElementById("btn-range-full").className = "px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition";
+      document.getElementById("btn-range-zoom").className = "px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition";
+      renderCharts(getEnrichedRecords());
+    });
+
+    document.getElementById("btn-range-zoom").addEventListener("click", () => {
+      chartRangeMode = "zoom";
+      document.getElementById("btn-range-zoom").className = "px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition";
+      document.getElementById("btn-range-full").className = "px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition";
+      renderCharts(getEnrichedRecords());
+    });
+
+    document.getElementById("btn-sort-toggle").addEventListener("click", () => {
+      sortDesc = !sortDesc;
+      document.getElementById("sort-label").textContent = sortDesc ? "Terbaru di Atas" : "Terlama di Atas";
+      renderTable(getEnrichedRecords());
+    });
+
+    document.getElementById("table-search").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderTable(getEnrichedRecords());
+    });
+
+    // Profil Modal
+    const modalProfile = document.getElementById("modal-profile");
+    document.getElementById("btn-edit-profile").addEventListener("click", () => {
+      document.getElementById("prof-label").value = profile.label;
+      document.getElementById("prof-dob").value = profile.dob;
+      modalProfile.classList.remove("hidden");
+      modalProfile.classList.add("flex");
+    });
+    const closeProf = () => { modalProfile.classList.add("hidden"); modalProfile.classList.remove("flex"); };
+    document.getElementById("close-profile").addEventListener("click", closeProf);
+    document.getElementById("cancel-profile").addEventListener("click", closeProf);
+    document.getElementById("profile-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      profile.label = document.getElementById("prof-label").value.trim() || "Anak Laki-laki";
+      profile.dob = document.getElementById("prof-dob").value || "2025-09-02";
+      closeProf();
+      renderAll();
+      await persistToCloud();
+      showToast("Profil anak diperbarui.");
+    });
+
+    // =========================================================================
+    // 9. PARSER CERDAS & MODAL IMPOR (GOOGLE SHEETS / EXCEL / PASTE)
+    // =========================================================================
+    function parseFlexibleDate(raw) {
+      if (raw == null || raw === "") return null;
+      // Excel serial date number
+      if (typeof raw === "number" && raw > 20000 && raw < 80000) {
+        const d = new Date(Math.round((raw - 25569) * 86400 * 1000));
+        return d.toISOString().slice(0, 10);
+      }
+      const s = String(raw).trim();
+      // YYYY-MM-DD
+      if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(s)) {
+        const [y, m, d] = s.split("-");
+        return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+      }
+      // DD/MM/YYYY atau DD-MM-YYYY
+      const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (dmy) {
+        return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+      }
+      // DD-Mon-YYYY (EN & ID: 02-Sep-2025, 02-Des-2026)
+      const monMap = {
+        jan: "01", feb: "02", mar: "03", apr: "04", may: "05", mei: "05",
+        jun: "06", jul: "07", aug: "08", agu: "08", sep: "09",
+        oct: "10", okt: "10", nov: "11", dec: "12", des: "12"
+      };
+      const dmony = s.match(/^(\d{1,2})[\s\-\/]([A-Za-z]{3,})[\s\-\/](\d{2,4})$/);
+      if (dmony) {
+        const mKey = dmony[2].slice(0, 3).toLowerCase();
+        const mm = monMap[mKey];
+        if (mm) {
+          const yy = dmony[3].length === 2 ? "20" + dmony[3] : dmony[3];
+          return `${yy}-${mm}-${dmony[1].padStart(2, "0")}`;
+        }
+      }
+      return null;
+    }
+
+    function parseNum(v) {
+      if (v == null || v === "") return null;
+      if (typeof v === "number") return isNaN(v) ? null : v;
+      const cleaned = String(v).trim().replace(",", ".");
+      const n = parseFloat(cleaned);
+      return isNaN(n) ? null : n;
+    }
+
+    function parseRowsToRecords(rows) {
+      const out = [];
+      // Deteksi kolom header jika ada
+      let colMap = null;
+      for (let i = 0; i < Math.min(rows.length, 12); i++) {
+        const row = rows[i].map(c => String(c || "").toLowerCase().trim());
+        const idxDate = row.findIndex(c => c.includes("tanggal") || c === "tgl" || c === "date");
+        const idxBb = row.findIndex(c => c.includes("bb") || c.includes("berat"));
+        const idxPb = row.findIndex(c => c.includes("pb") || c.includes("panjang") || c.includes("tinggi") || c === "tb");
+        if (idxDate >= 0 && idxBb >= 0 && idxPb >= 0) {
+          const idxLk = row.findIndex(c => c.includes("lk") || c.includes("lingkar"));
+          const idxPos = row.findIndex(c => c.includes("posisi"));
+          const idxNote = row.findIndex(c => c.includes("catatan") || c.includes("ket") || c.includes("note"));
+          colMap = { startRow: i + 1, idxDate, idxBb, idxPb, idxLk, idxPos, idxNote };
+          break;
+        }
+      }
+
+      const start = colMap ? colMap.startRow : 0;
+      for (let i = start; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || r.length < 3) continue;
+        let date, bb, pb, lk = null, pos = "Berbaring (PB)", note = "";
+        if (colMap) {
+          date = parseFlexibleDate(r[colMap.idxDate]);
+          bb = parseNum(r[colMap.idxBb]);
+          pb = parseNum(r[colMap.idxPb]);
+          if (colMap.idxLk >= 0) lk = parseNum(r[colMap.idxLk]);
+          if (colMap.idxPos >= 0 && String(r[colMap.idxPos] || "").toLowerCase().includes("berdiri")) pos = "Berdiri (TB)";
+          if (colMap.idxNote >= 0) note = String(r[colMap.idxNote] || "").trim();
+        } else {
+          // Fallback urutan standar: Tanggal, BB, PB, LK, Catatan
+          date = parseFlexibleDate(r[0]);
+          bb = parseNum(r[1]);
+          pb = parseNum(r[2]);
+          lk = r.length > 3 ? parseNum(r[3]) : null;
+          note = r.length > 4 ? String(r[4] || "").trim() : "";
+        }
+        if (date && bb != null && pb != null && bb > 0 && pb > 20) {
+          out.push({ id: "imp-" + Date.now() + "-" + i, date, bb, pb, pos, lk, note });
+        }
+      }
+      return out;
+    }
+
+    function showImportPreview(parsed) {
+      stagedImportRecords = parsed;
+      const box = document.getElementById("import-preview-box");
+      if (!parsed.length) {
+        box.classList.add("hidden");
+        showToast("Tidak ditemukan baris data valid (butuh Tanggal, BB, dan PB).", "warn");
+        return;
+      }
+      box.classList.remove("hidden");
+      document.getElementById("import-preview-count").textContent = `Ditemukan ${parsed.length} rekaman valid siap diimpor:`;
+      document.getElementById("import-preview-tbody").innerHTML = parsed.slice(0, 50).map(r => `
+        <tr>
+          <td class="px-2.5 py-1.5">${fmtDateID(r.date)}</td>
+          <td class="px-2.5 py-1.5 text-right">${fmtNum(r.bb, 2)}</td>
+          <td class="px-2.5 py-1.5 text-right">${fmtNum(r.pb, 1)}</td>
+          <td class="px-2.5 py-1.5 text-right">${fmtNum(r.lk, 1)}</td>
+          <td class="px-2.5 py-1.5 text-slate-500">${escapeHTML(r.note || "-")}</td>
+        </tr>
+      `).join("");
+    }
+
+    // Modal Impor Open/Close & Tabs
+    const modalImport = document.getElementById("modal-import");
+    document.getElementById("btn-open-import").addEventListener("click", () => {
+      document.getElementById("gsheet-error").classList.add("hidden");
+      document.getElementById("import-preview-box").classList.add("hidden");
+      stagedImportRecords = [];
+      modalImport.classList.remove("hidden");
+      modalImport.classList.add("flex");
+    });
+    const closeImport = () => { modalImport.classList.add("hidden"); modalImport.classList.remove("flex"); };
+    document.getElementById("close-import").addEventListener("click", closeImport);
+
+    document.querySelectorAll(".import-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-tab");
+        document.querySelectorAll(".import-tab").forEach(b => {
+          b.className = "import-tab px-3.5 py-2 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 whitespace-nowrap";
+        });
+        btn.className = "import-tab px-3.5 py-2 text-xs sm:text-sm font-semibold border-b-2 border-sky-600 text-sky-700 whitespace-nowrap";
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+        document.getElementById("tab-" + target).classList.remove("hidden");
+      });
+    });
+
+    // Tab 1: Fetch Google Sheets CSV
+    document.getElementById("btn-fetch-gsheet").addEventListener("click", async () => {
+      const url = document.getElementById("inp-gsheet-url").value.trim();
+      const idMatch = url.match(/\/d\/([a-zA-Z0-9-_]+)/);
+      const gidMatch = url.match(/gid=(\d+)/);
+      const errBox = document.getElementById("gsheet-error");
+      const statusEl = document.getElementById("gsheet-status");
+      errBox.classList.add("hidden");
+
+      if (!idMatch) {
+        showToast("Format link Google Sheets tidak valid.", "error");
+        return;
+      }
+      const sheetId = idMatch[1];
+      const gid = gidMatch ? gidMatch[1] : "0";
+      const endpoints = [
+        `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`,
+        `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&gid=${gid}`
+      ];
+
+      statusEl.textContent = "Mengambil data...";
+      let csvText = null;
+      for (const ep of endpoints) {
+        try {
+          const res = await fetch(ep);
+          if (res.ok) {
+            const txt = await res.text();
+            if (txt && !txt.trim().startsWith("<!DOCTYPE") && !txt.trim().startsWith("<html")) {
+              csvText = txt;
+              break;
+            }
+          }
+        } catch (e) { /* coba endpoint berikutnya */ }
+      }
+
+      statusEl.textContent = "";
+      if (!csvText) {
+        errBox.classList.remove("hidden");
+        return;
+      }
+      const wb = XLSX.read(csvText, { type: "string" });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+      showImportPreview(parseRowsToRecords(rows));
+    });
+
+    // Tab 2: Upload Excel / CSV
+    document.getElementById("inp-file-upload").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      document.getElementById("file-status").textContent = `Membaca file: ${file.name}...`;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const wb = XLSX.read(ev.target.result, { type: "array" });
+          const sheetName = wb.SheetNames.find(n => n.toLowerCase().includes("log_pengukuran")) || wb.SheetNames[0];
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1 });
+          document.getElementById("file-status").textContent = `Sheet terbaca: ${sheetName}`;
+          showImportPreview(parseRowsToRecords(rows));
+        } catch (err) {
+          showToast("Gagal membaca file Excel/CSV.", "error");
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    // Tab 3: Copy-Paste
+    document.getElementById("btn-parse-paste").addEventListener("click", () => {
+      const raw = document.getElementById("inp-paste-text").value.trim();
+      if (!raw) {
+        showToast("Tempelkan data tabel terlebih dahulu.", "warn");
+        return;
+      }
+      const lines = raw.split(/\r?\n/).filter(l => l.trim());
+      const rows = lines.map(l => l.includes("\t") ? l.split("\t") : l.split(","));
+      showImportPreview(parseRowsToRecords(rows));
+    });
+
+    // Konfirmasi Impor
+    document.getElementById("btn-confirm-import").addEventListener("click", async () => {
+      if (!stagedImportRecords.length) return;
+      const mode = document.querySelector('input[name="import-mode"]:checked').value;
+      if (mode === "replace") {
+        records = [...stagedImportRecords];
+      } else {
+        const existingDates = new Set(records.map(r => r.date));
+        const added = stagedImportRecords.filter(r => !existingDates.has(r.date));
+        records = [...records, ...added];
+      }
+      closeImport();
+      renderAll();
+      await persistToCloud();
+      showToast(`Berhasil mengimpor ${stagedImportRecords.length} rekaman!`);
+    });
+
+    // Reset ke 34 Data Awal Spreadsheet
+    document.getElementById("btn-reset-initial").addEventListener("click", async () => {
+      profile = { ...DEFAULT_PROFILE };
+      records = INITIAL_RECORDS.map((r, i) => ({ ...r, id: "init-" + i }));
+      closeImport();
+      renderAll();
+      await persistToCloud();
+      showToast("Berhasil dikembalikan ke 34 data awal spreadsheet.");
+    });
+
+    // =========================================================================
+    // 9A. CETAK LAPORAN DENGAN PILIHAN KOMPONEN
+    // =========================================================================
+    function printCell(value) { return escapeHTML(value == null || value === "" ? "-" : value); }
+
+    const printModal = document.getElementById("print-options-modal");
+    const printCustomOptions = document.getElementById("print-custom-options");
+
+    function openPrintOptions() {
+      printModal.classList.add("is-open");
+      printModal.setAttribute("aria-hidden", "false");
+      const selected = document.querySelector('input[name="print-preset"]:checked');
+      if (selected) printCustomOptions.hidden = selected.value !== "custom";
+      document.getElementById("btn-confirm-print").focus();
+    }
+
+    function closePrintOptions() {
+      printModal.classList.remove("is-open");
+      printModal.setAttribute("aria-hidden", "true");
+      document.getElementById("btn-print-report").focus({ preventScroll: true });
+    }
+
+    document.querySelectorAll('input[name="print-preset"]').forEach(radio => {
+      radio.addEventListener("change", () => {
+        printCustomOptions.hidden = radio.value !== "custom";
+      });
+    });
+    document.getElementById("btn-print-report").addEventListener("click", openPrintOptions);
+    document.getElementById("btn-close-print-options").addEventListener("click", closePrintOptions);
+    document.getElementById("btn-cancel-print-options").addEventListener("click", closePrintOptions);
+    printModal.addEventListener("click", e => { if (e.target === printModal) closePrintOptions(); });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && printModal.classList.contains("is-open")) closePrintOptions();
+    });
+
+    function getPrintSelection() {
+      const preset = document.querySelector('input[name="print-preset"]:checked')?.value || "plot";
+      const allCharts = ["bbpb", "bbu", "pbu", "lku", "trend"];
+      if (preset === "plot") {
+        return { summary: true, history: false, charts: allCharts, consultations: false, food: false, notes: false };
+      }
+      if (preset === "complete") {
+        return { summary: true, history: true, charts: allCharts, consultations: true, food: true, notes: true };
+      }
+      return {
+        summary: document.getElementById("print-opt-summary").checked,
+        history: document.getElementById("print-opt-history").checked,
+        charts: ["bbpb", "bbu", "pbu", "lku", "trend"].filter(key => document.getElementById(`print-opt-${key}`).checked),
+        consultations: document.getElementById("print-opt-consult").checked,
+        food: document.getElementById("print-opt-food").checked,
+        notes: document.getElementById("print-opt-notes").checked
+      };
+    }
+
+    function buildPrintReport(selection) {
+      const enriched = getEnrichedRecords();
+      const last = enriched[enriched.length - 1];
+      const validLast = {
+        bbpb: [...enriched].reverse().find(r => r.zBbpb != null),
+        bbu: [...enriched].reverse().find(r => r.zBbu != null),
+        pbu: [...enriched].reverse().find(r => r.zPbu != null),
+        lku: [...enriched].reverse().find(r => r.zLku != null)
+      };
+
+      const chartDefs = [
+        ["bbpb", "chart-bbpb", "Kurva BB/PB — Berat menurut Panjang"],
+        ["bbu", "chart-bbu", "Kurva BB/U — Berat menurut Umur"],
+        ["pbu", "chart-pbu", "Kurva PB/U — Panjang menurut Umur"],
+        ["lku", "chart-lku", "Kurva LK/U — Lingkar Kepala menurut Umur"],
+        ["trend", "chart-ztrend", "Tren Histori Z-Score Gabungan"]
+      ];
+      const chartDefsSelected = chartDefs.filter(([key]) => selection.charts.includes(key));
+      const chartHtml = chartDefsSelected.map(([key, id, title]) => {
+        let image = "";
+        try { image = charts[id] ? charts[id].toBase64Image("image/png", 1) : ""; }
+        catch (err) { console.warn("Grafik tidak dapat disalin:", id, err); }
+        const wide = key === "trend" ? " print-chart-wide" : "";
+        return `<div class="print-chart${wide}"><h3>${escapeHTML(title)}</h3>${image ? `<img src="${image}" alt="${escapeHTML(title)}">` : '<div class="print-chart-empty">Grafik belum tersedia. Pastikan grafik sudah selesai dimuat sebelum mencetak.</div>'}</div>`;
+      }).join("");
+
+      const kpiHtml = [
+        ["BB/PB", validLast.bbpb ? `${fmtNum(validLast.bbpb.bb, 2)} kg / ${fmtNum(validLast.bbpb.pbWho, 1)} cm` : "-", validLast.bbpb ? fmtZ(validLast.bbpb.zBbpb) : "-", validLast.bbpb ? getStatusInfo("bbpb", validLast.bbpb.zBbpb).label : "-"],
+        ["BB/U", validLast.bbu ? `${fmtNum(validLast.bbu.bb, 2)} kg` : "-", validLast.bbu ? fmtZ(validLast.bbu.zBbu) : "-", validLast.bbu ? getStatusInfo("bbu", validLast.bbu.zBbu).label : "-"],
+        ["PB/U", validLast.pbu ? `${fmtNum(validLast.pbu.pbWho, 1)} cm` : "-", validLast.pbu ? fmtZ(validLast.pbu.zPbu) : "-", validLast.pbu ? getStatusInfo("pbu", validLast.pbu.zPbu).label : "-"],
+        ["LK/U", validLast.lku ? `${fmtNum(validLast.lku.lk, 1)} cm` : "-", validLast.lku ? fmtZ(validLast.lku.zLku) : "-", validLast.lku ? getStatusInfo("lku", validLast.lku.zLku).label : "-"]
+      ].map(([label, value, z, status]) => `<div class="print-kpi"><strong>${label}</strong><div>${escapeHTML(value)}</div><div><strong>${escapeHTML(z)}</strong></div><small>${escapeHTML(status)}</small></div>`).join("");
+
+      const measurementRows = enriched.slice().reverse().map((r, i) => `
+        <tr><td>${i + 1}</td><td>${escapeHTML(fmtDateID(r.date))}</td><td>${fmtNum(r.age, 1)}</td><td>${fmtNum(r.bb, 2)}</td><td>${fmtNum(r.pbWho, 1)}</td><td>${fmtNum(r.lk, 1)}</td><td>${fmtZ(r.zBbpb)}</td><td>${escapeHTML(getStatusInfo("bbpb", r.zBbpb).label)}</td><td>${fmtZ(r.zBbu)}</td><td>${fmtZ(r.zPbu)}</td><td>${fmtZ(r.zLku)}</td><td>${escapeHTML(r.note || "-")}</td></tr>
+      `).join("");
+
+      const consultationRows = [...consultations].sort((a,b) => (b.date || "").localeCompare(a.date || "")).map(c => `
+        <div class="print-entry"><strong>${escapeHTML(fmtDateID(c.date))} — ${escapeHTML(c.doctor || "Dokter tidak dicantumkan")}</strong><div class="print-muted">${escapeHTML([c.specialty, c.facility].filter(Boolean).join(" • ") || "-")}</div><p><b>Hasil konsultasi:</b> ${escapeHTML(c.outcome || "-")}</p><p><b>Catatan dokter:</b> ${escapeHTML(c.notes || "-")}</p><p><b>Rekomendasi:</b> ${escapeHTML(c.recommendation || "-")}</p><p><b>Kontrol berikutnya:</b> ${c.nextDate ? escapeHTML(fmtDateID(c.nextDate)) : "-"}</p></div>
+      `).join("") || '<p class="print-muted">Belum ada riwayat konsultasi yang dicatat.</p>';
+
+      const foodRows = [...diaryEntries].filter(e => e.type === "food").sort((a,b) => (b.date || "").localeCompare(a.date || "")).map(e => `
+        <div class="print-entry"><strong>${escapeHTML(fmtDateID(e.date))} — ${escapeHTML(e.meal || "Food diary")}</strong><p><b>Asupan:</b> ${escapeHTML(e.items || "-")}</p><p><b>Jumlah / tekstur / nafsu makan:</b> ${escapeHTML([e.amount, e.texture, e.appetite].filter(Boolean).join(" • ") || "-")}</p><p><b>Respons setelah makan:</b> ${escapeHTML(e.reaction || "-")}</p><p><b>Catatan:</b> ${escapeHTML(e.notes || "-")}</p></div>
+      `).join("") || '<p class="print-muted">Belum ada catatan food diary.</p>';
+
+      const otherRows = [...diaryEntries].filter(e => e.type === "note").sort((a,b) => (b.date || "").localeCompare(a.date || "")).map(e => `
+        <div class="print-entry"><strong>${escapeHTML(fmtDateID(e.date))} — ${escapeHTML(e.category || "Catatan")}: ${escapeHTML(e.title || "-")}</strong><p>${escapeHTML(e.body || "-")}</p></div>
+      `).join("") || '<p class="print-muted">Belum ada catatan harian lainnya.</p>';
+
+      const parts = [];
+      if (selection.summary) {
+        parts.push(`<section class="print-section"><h2>Ringkasan indikator terakhir</h2><div class="print-meta">${kpiHtml}</div></section>`);
+      }
+      if (selection.charts.length) {
+        parts.push(`<section class="print-section"><h2>Grafik pertumbuhan</h2><div class="print-chart-grid">${chartHtml}</div></section>`);
+      }
+      if (selection.history) {
+        parts.push(`<section class="print-section print-break-before"><h2>Riwayat pengukuran</h2><p class="print-subtitle">${enriched.length} rekaman pengukuran, diurutkan dari terbaru.</p><table><thead><tr><th>No</th><th>Tanggal</th><th>Umur (bln)</th><th>BB (kg)</th><th>PB WHO (cm)</th><th>LK (cm)</th><th>Z BB/PB</th><th>Status BB/PB</th><th>Z BB/U</th><th>Z PB/U</th><th>Z LK/U</th><th>Catatan</th></tr></thead><tbody>${measurementRows || "<tr><td colspan='12'>Belum ada pengukuran.</td></tr>"}</tbody></table></section>`);
+      }
+      if (selection.consultations) {
+        parts.push(`<section class="print-section print-break-before"><h2>Hasil konsultasi dokter</h2><div class="print-entry-list">${consultationRows}</div></section>`);
+      }
+      if (selection.food) {
+        parts.push(`<section class="print-section${selection.consultations ? "" : " print-break-before"}"><h2>Food diary</h2><div class="print-entry-list">${foodRows}</div></section>`);
+      }
+      if (selection.notes) {
+        parts.push(`<section class="print-section${selection.consultations || selection.food ? "" : " print-break-before"}"><h2>Catatan harian lainnya</h2><div class="print-entry-list">${otherRows}</div></section>`);
+      }
+
+      const selectedLabels = [];
+      if (selection.summary) selectedLabels.push("Ringkasan indikator");
+      if (selection.charts.length) selectedLabels.push("Grafik: " + chartDefsSelected.map(x => x[2].replace("Kurva ", "")).join(", "));
+      if (selection.history) selectedLabels.push("Histori pengukuran");
+      if (selection.consultations) selectedLabels.push("Konsultasi dokter");
+      if (selection.food) selectedLabels.push("Food diary");
+      if (selection.notes) selectedLabels.push("Catatan harian");
+
+      return `
+        <header class="print-no-break">
+          <h1>Laporan Pemantauan Pertumbuhan Anak</h1>
+          <p class="print-subtitle">Kurva pertumbuhan WHO Child Growth Standards 2006 / rujukan yang tertanam dalam aplikasi</p>
+          <div class="print-meta">
+            <div class="print-kpi"><small>Profil anak</small><br><strong>${escapeHTML(profile.label)}</strong></div>
+            <div class="print-kpi"><small>Tanggal lahir</small><br><strong>${escapeHTML(fmtDateID(profile.dob))}</strong></div>
+            <div class="print-kpi"><small>Jenis kelamin / rentang</small><br><strong>Laki-laki • 0–24 bulan</strong></div>
+            <div class="print-kpi"><small>Tanggal cetak</small><br><strong>${escapeHTML(fmtDateID(localDateInput()))}</strong></div>
+          </div>
+          <p class="print-muted">Jumlah pengukuran: <b>${enriched.length}</b> • Pengukuran terakhir: <b>${last ? escapeHTML(fmtDateID(last.date)) : "-"}</b> • Umur terakhir: <b>${last ? `${fmtNum(last.age, 1)} bulan` : "-"}</b></p>
+          <p class="print-subtitle"><b>Isi laporan:</b> ${escapeHTML(selectedLabels.join("; "))}</p>
+        </header>
+        ${parts.join("")}
+        <div class="print-footer"><strong>Catatan:</strong> Laporan ini merupakan ringkasan data yang dicatat pengguna dan visualisasi indikator pertumbuhan. Hasil Z-score bukan diagnosis mandiri dan tidak menggantikan pemeriksaan, interpretasi, atau rekomendasi dokter/tenaga kesehatan. Periksa kembali kesesuaian data ukur dan standar rujukan dengan tenaga kesehatan.</div>
+      `;
+    }
+
+    async function waitForPrintAssets(report) {
+      if (document.fonts && document.fonts.ready) {
+        try { await document.fonts.ready; } catch (_) { /* gunakan font cadangan */ }
+      }
+      const images = [...report.querySelectorAll("img")];
+      await Promise.all(images.map(img => {
+        if (img.complete) return Promise.resolve();
+        return new Promise(resolve => {
+          img.onload = resolve;
+          img.onerror = resolve;
+        });
+      }));
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
+
+    document.getElementById("btn-confirm-print").addEventListener("click", async () => {
+      const selection = getPrintSelection();
+      const hasContent = selection.summary || selection.history || selection.charts.length || selection.consultations || selection.food || selection.notes;
+      if (!hasContent) {
+        showToast("Pilih minimal satu komponen laporan terlebih dahulu.", "warn");
+        return;
+      }
+      const report = document.getElementById("print-report");
+      report.innerHTML = buildPrintReport(selection);
+      report.setAttribute("aria-hidden", "false");
+      closePrintOptions();
+      await waitForPrintAssets(report);
+      window.print();
+    });
+
+    window.addEventListener("afterprint", () => {
+      document.getElementById("print-report").setAttribute("aria-hidden", "true");
+    });
+
+    // =========================================================================
+    // 10. EKSPOR EXCEL (.XLSX) & CSV
+    // =========================================================================
+    function buildExportData() {
+      return getEnrichedRecords().map((r, idx) => ({
+        "No": idx + 1,
+        "Tanggal Ukur": r.date,
+        "Umur (Bln)": r.age != null ? +r.age.toFixed(2) : "",
+        "BB (kg)": r.bb,
+        "Delta BB (g)": r.deltaBBg != null ? r.deltaBBg : "",
+        "PB Input (cm)": r.pb,
+        "Posisi Ukur": r.pos,
+        "PB WHO (cm)": r.pbWho,
+        "LK (cm)": r.lk != null ? r.lk : "",
+        "Z BB/PB": r.zBbpb != null ? +r.zBbpb.toFixed(2) : "",
+        "Status BB/PB": getStatusInfo("bbpb", r.zBbpb).label,
+        "Z BB/U": r.zBbu != null ? +r.zBbu.toFixed(2) : "",
+        "Z PB/U": r.zPbu != null ? +r.zPbu.toFixed(2) : "",
+        "Z LK/U": r.zLku != null ? +r.zLku.toFixed(2) : "",
+        "Catatan": r.note || ""
+      }));
+    }
+
+    document.getElementById("btn-export-xlsx").addEventListener("click", () => {
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(buildExportData()), "Log_Pengukuran");
+      const consultData = [...consultations].sort((a,b) => (a.date || "").localeCompare(b.date || "")).map((c, i) => ({
+        "No": i + 1, "Tanggal Konsultasi": c.date, "Nama Dokter": c.doctor || "", "Spesialisasi": c.specialty || "",
+        "Fasilitas Kesehatan": c.facility || "", "Hasil Konsultasi": c.outcome || "", "Catatan Dokter": c.notes || "",
+        "Rekomendasi": c.recommendation || "", "Kontrol Berikutnya": c.nextDate || ""
+      }));
+      const foodData = diaryEntries.filter(e => e.type === "food").sort((a,b) => (a.date || "").localeCompare(b.date || "")).map((e, i) => ({
+        "No": i + 1, "Tanggal": e.date, "Waktu/Jenis Asupan": e.meal || "", "Makanan/Minuman": e.items || "", "Jumlah/Porsi": e.amount || "",
+        "Tekstur": e.texture || "", "Nafsu Makan": e.appetite || "", "Respons/Reaksi": e.reaction || "", "Catatan": e.notes || ""
+      }));
+      const otherData = diaryEntries.filter(e => e.type === "note").sort((a,b) => (a.date || "").localeCompare(b.date || "")).map((e, i) => ({
+        "No": i + 1, "Tanggal": e.date, "Kategori": e.category || "", "Judul": e.title || "", "Uraian": e.body || ""
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(consultData), "Konsultasi_Dokter");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(foodData), "Food_Diary");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(otherData), "Catatan_Harian");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{
+        "Label Anak": profile.label, "Tanggal Lahir": profile.dob, "Jenis Kelamin": "Laki-laki", "Standar": "WHO 2006 / Permenkes 2/2020"
+      }]), "Profil_Anak");
+      XLSX.writeFile(wb, `Pantau_Kurva_WHO_Lengkap_${profile.dob}.xlsx`);
+      showToast("Excel lengkap berhasil diunduh (pengukuran, konsultasi, food diary, dan catatan).");
+    });
+
+    document.getElementById("btn-export-csv").addEventListener("click", () => {
+      const ws = XLSX.utils.json_to_sheet(buildExportData());
+      const csv = XLSX.utils.sheet_to_csv(ws);
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Pantau_Kurva_WHO_${profile.dob}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("File CSV berhasil diunduh.");
+    });
+
+    // =========================================================================
+    // 11. INISIALISASI AWAL
+    // =========================================================================
+    const todayLocal = localDateInput();
+    document.getElementById("inp-date").value = todayLocal;
+    document.getElementById("consult-date").value = todayLocal;
+    document.getElementById("food-date").value = todayLocal;
+    document.getElementById("other-date").value = todayLocal;
+    renderAll();
+    initStorage();
+  </script>
+</body>
+</html>
